@@ -17,11 +17,25 @@ api.interceptors.request.use(
   (error) => Promise.reject(error),
 )
 
+const AUTH_PATH_PREFIX = '/v1/auth/'
+
+function isAuthEndpoint(url: string | undefined): boolean {
+  if (!url) return false
+  const path = url.startsWith('http') ? new URL(url).pathname : url
+  return path.includes(AUTH_PATH_PREFIX)
+}
+
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    const status = error.response?.status
+    const hadToken = Boolean(error.config?.headers?.Authorization)
+    const url = error.config?.url as string | undefined
+
+    // 401 en login/registro/etc. es credenciales inválidas, no sesión expirada
+    if (status === 401 && hadToken && !isAuthEndpoint(url)) {
       localStorage.removeItem('mc_token')
+      localStorage.removeItem('mc_user')
       window.location.href = '/login'
     }
     return Promise.reject(error)
