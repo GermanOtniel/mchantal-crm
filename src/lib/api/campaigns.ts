@@ -44,6 +44,7 @@ export async function updateCampaign(id: string, payload: UpdateCampaignPayload)
 
 /** Flujo inicial: una bienvenida con 2 botones sin destino (el usuario añade hijas/cierres). */
 export const DEFAULT_FLOW: FlowDefinition = {
+  entryNodeId: 'welcome',
   nodes: {
     welcome: {
       id: 'welcome',

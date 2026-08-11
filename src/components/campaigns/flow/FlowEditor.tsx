@@ -70,7 +70,7 @@ export function FlowEditor({ value, onChange }: Props) {
         <p className="text-sm text-text-muted">Aún no hay conversación. Empieza con el mensaje de bienvenida.</p>
         <Button
           type="button"
-          onClick={() => onChange({ nodes: { welcome: newInteractiveNode('welcome', 'Hola {{folio}}, ¿qué te trae aquí?') } })}
+          onClick={() => onChange({ entryNodeId: 'welcome', nodes: { welcome: newInteractiveNode('welcome', 'Hola {{folio}}, ¿qué te trae aquí?') } })}
           className="gap-1.5"
         >
           <Plus className="size-4" /> Añadir bienvenida

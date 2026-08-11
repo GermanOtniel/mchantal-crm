@@ -18,7 +18,7 @@ export type TextMessageNode = {
 
 export type FlowNode = InteractiveButtonsNode | TextMessageNode
 
-export type FlowDefinition = { nodes: Record<string, FlowNode> }
+export type FlowDefinition = { nodes: Record<string, FlowNode>; entryNodeId?: string }
 
 /** Máximo de botones por pregunta (límite de WhatsApp). */
 export const MAX_BUTTONS = 3
@@ -101,9 +101,15 @@ export function setNodeBody<T extends FlowNode>(node: T, body: string): T {
   return { ...node, body } as T
 }
 
-/** Primer nodo interactive_buttons (entrada del flujo). */
+/** Nodo de entrada: entryNodeId (válido) → 'welcome' (si es interactive) → primer interactive. */
 export function findEntryNodeId(def: FlowDefinition): string | null {
-  const node = Object.values(def.nodes ?? {}).find((n) => n.type === 'interactive_buttons')
+  const nodes = def.nodes ?? {}
+  if (def.entryNodeId && nodes[def.entryNodeId]?.type === 'interactive_buttons') {
+    return def.entryNodeId
+  }
+  const welcome = nodes['welcome']
+  if (welcome && welcome.type === 'interactive_buttons') return 'welcome'
+  const node = Object.values(nodes).find((n) => n.type === 'interactive_buttons')
   return node?.id ?? null
 }
 

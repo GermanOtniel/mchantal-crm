@@ -121,3 +121,30 @@ describe('flowModel — generateId', () => {
     expect(generateId(existing, 'welcome')).toBe('welcome2')
   })
 })
+describe('flowModel — findEntryNodeId con entryNodeId/welcome', () => {
+  it('usa entryNodeId si apunta a un interactive válido', () => {
+    const def = {
+      entryNodeId: 'start',
+      nodes: {
+        start: newInteractiveNode('start', 'inicio'),
+        other: newInteractiveNode('other', 'x'),
+      },
+    } as unknown as FlowDefinition
+    expect(findEntryNodeId(def)).toBe('start')
+  })
+
+  it('si entryNodeId apunta a un nodo inexistente, cae a welcome (id)', () => {
+    const def = {
+      entryNodeId: 'nope',
+      nodes: { q: newInteractiveNode('q', 'x'), welcome: newInteractiveNode('welcome', 'w') },
+    } as unknown as FlowDefinition
+    expect(findEntryNodeId(def)).toBe('welcome')
+  })
+
+  it('sin entryNodeId y con welcome presente, devuelve welcome aunque q itere primero (caso jsonb)', () => {
+    const def = {
+      nodes: { q: newInteractiveNode('q', 'x'), welcome: newInteractiveNode('welcome', 'w') },
+    } as unknown as FlowDefinition
+    expect(findEntryNodeId(def)).toBe('welcome')
+  })
+})

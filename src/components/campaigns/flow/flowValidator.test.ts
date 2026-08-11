@@ -92,3 +92,13 @@ describe('validateEntryMessage', () => {
     expect(codes(validateEntryMessage(''))).toContain('ENTRY_MESSAGE_EMPTY')
   })
 })
+describe('validateFlowDefinition — entryNodeId', () => {
+  it('entryNodeId que apunta a un interactive es válido', () => {
+    const flow = { entryNodeId: 'welcome', nodes: { welcome: { id: 'welcome', type: 'interactive_buttons', body: '?', buttons: [{ id: 'b1', title: 'X' }], transitions: { b1: 'closing' }, onFreeText: 'reprompt' }, closing: { id: 'closing', type: 'text_message', body: 'g' } } }
+    expect(validateFlowDefinition(flow)).toEqual([])
+  })
+  it('entryNodeId que apunta a inexistente → ENTRY_NODE_INVALID', () => {
+    const flow = { entryNodeId: 'nope', nodes: { welcome: { id: 'welcome', type: 'interactive_buttons', body: '?', buttons: [{ id: 'b1', title: 'X' }], transitions: { b1: 'closing' }, onFreeText: 'reprompt' }, closing: { id: 'closing', type: 'text_message', body: 'g' } } }
+    expect(codes(validateFlowDefinition(flow))).toContain('ENTRY_NODE_INVALID')
+  })
+})

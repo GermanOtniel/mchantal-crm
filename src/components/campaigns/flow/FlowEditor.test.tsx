@@ -57,5 +57,6 @@ describe('FlowEditor', () => {
     const nodes = (next as FlowDefinition).nodes
     expect(nodes.welcome).toBeDefined()
     expect((nodes.welcome as InteractiveButtonsNode).type).toBe('interactive_buttons')
+    expect((next as FlowDefinition).entryNodeId).toBe('welcome')
   })
 })
