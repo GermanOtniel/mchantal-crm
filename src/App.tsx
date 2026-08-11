@@ -4,6 +4,7 @@ import { useAuthStore } from '@/store/authStore'
 import { LoginPage } from '@/pages/LoginPage'
 import { RegisterPage } from '@/pages/RegisterPage'
 import { ResetPasswordPage } from '@/pages/ResetPasswordPage'
+import { LeadCapturePage } from '@/pages/LeadCapturePage'
 
 function PrivateRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated } = useAuthStore()
@@ -60,6 +61,8 @@ export default function App() {
           </PublicRoute>
         }
       />
+
+      <Route path="/go/:slug" element={<LeadCapturePage />} />
 
       <Route path="*" element={<FallbackRoute />} />
     </Routes>

@@ -8,7 +8,7 @@ const PasswordInput = React.forwardRef<
   Omit<React.ComponentProps<'input'>, 'type'>
 >(({ className, ...props }, ref) => {
   const [visible, setVisible] = React.useState(false)
-  const inputRef = React.useRef<HTMLInputElement>(null)
+  const inputRef = React.useRef<HTMLInputElement | null>(null)
 
   const setRefs = React.useCallback(
     (node: HTMLInputElement | null) => {
