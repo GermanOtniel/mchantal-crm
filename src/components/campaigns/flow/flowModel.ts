@@ -1,0 +1,160 @@
+// Modelo de nodos del flujo conversacional (slice: interactive_buttons + text_message).
+
+export type InteractiveButtonsNode = {
+  id: string
+  type: 'interactive_buttons'
+  body: string
+  buttons: { id: string; title: string }[]
+  transitions: Record<string, string>
+  onFreeText?: 'reprompt'
+}
+
+export type TextMessageNode = {
+  id: string
+  type: 'text_message'
+  body: string
+  nextNodeId?: string
+}
+
+export type FlowNode = InteractiveButtonsNode | TextMessageNode
+
+export type FlowDefinition = { nodes: Record<string, FlowNode> }
+
+/** Máximo de botones por pregunta (límite de WhatsApp). */
+export const MAX_BUTTONS = 3
+
+/** Genera un id único respecto a las claves existentes (base + sufijo numérico si colisiona). */
+export function generateId(existing: Record<string, unknown>, base: string): string {
+  let candidate = base
+  let i = 1
+  while (existing[candidate]) {
+    candidate = `${base}${i++}`
+  }
+  return candidate
+}
+
+export function newInteractiveNode(id: string, body = ''): InteractiveButtonsNode {
+  return {
+    id,
+    type: 'interactive_buttons',
+    body,
+    buttons: [{ id: 'b1', title: 'Opción 1' }],
+    transitions: { b1: '' },
+    onFreeText: 'reprompt',
+  }
+}
+
+export function newTextNode(id: string, body = ''): TextMessageNode {
+  return { id, type: 'text_message', body }
+}
+
+/** Añade un botón (respeta MAX_BUTTONS). Mantiene transitions sincronizadas. */
+export function addButton(
+  node: InteractiveButtonsNode,
+  opts: { title: string; id?: string }
+): InteractiveButtonsNode {
+  if (node.buttons.length >= MAX_BUTTONS) return node
+  const used = new Set(node.buttons.map((b) => b.id))
+  let btnId = opts.id ?? `b${node.buttons.length + 1}`
+  let n = node.buttons.length + 1
+  while (used.has(btnId)) btnId = `b${n++}`
+  return {
+    ...node,
+    buttons: [...node.buttons, { id: btnId, title: opts.title }],
+    transitions: { ...node.transitions, [btnId]: '' },
+  }
+}
+
+export function removeButton(
+  node: InteractiveButtonsNode,
+  buttonId: string
+): InteractiveButtonsNode {
+  const transitions = { ...node.transitions }
+  delete transitions[buttonId]
+  return {
+    ...node,
+    buttons: node.buttons.filter((b) => b.id !== buttonId),
+    transitions,
+  }
+}
+
+export function setButtonTitle(
+  node: InteractiveButtonsNode,
+  buttonId: string,
+  title: string
+): InteractiveButtonsNode {
+  return {
+    ...node,
+    buttons: node.buttons.map((b) => (b.id === buttonId ? { ...b, title } : b)),
+  }
+}
+
+export function setTransition(
+  node: InteractiveButtonsNode,
+  buttonId: string,
+  targetNodeId: string
+): InteractiveButtonsNode {
+  return { ...node, transitions: { ...node.transitions, [buttonId]: targetNodeId } }
+}
+
+export function setNodeBody<T extends FlowNode>(node: T, body: string): T {
+  return { ...node, body } as T
+}
+
+/** Primer nodo interactive_buttons (entrada del flujo). */
+export function findEntryNodeId(def: FlowDefinition): string | null {
+  const node = Object.values(def.nodes ?? {}).find((n) => n.type === 'interactive_buttons')
+  return node?.id ?? null
+}
+
+/** Crea una sub-pregunta (interactive) y la vincula al botón. Devuelve un nuevo flow. */
+export function addChildQuestion(
+  def: FlowDefinition,
+  parentId: string,
+  buttonId: string
+): FlowDefinition {
+  const nodes = def.nodes
+  const id = generateId(nodes, 'q')
+  const child = newInteractiveNode(id, 'Nueva pregunta')
+  const parent = nodes[parentId]
+  const next: Record<string, FlowNode> = { ...nodes, [id]: child }
+  if (parent && parent.type === 'interactive_buttons') {
+    next[parentId] = setTransition(parent, buttonId, id)
+  }
+  return { nodes: next }
+}
+
+/** Crea un mensaje de cierre (text_message sin nextNodeId) y lo vincula al botón. */
+export function addClosingMessage(
+  def: FlowDefinition,
+  parentId: string,
+  buttonId: string
+): FlowDefinition {
+  const nodes = def.nodes
+  const id = generateId(nodes, 'closing')
+  const child = newTextNode(id, '¡Gracias! Te contactaremos.')
+  const parent = nodes[parentId]
+  const next: Record<string, FlowNode> = { ...nodes, [id]: child }
+  if (parent && parent.type === 'interactive_buttons') {
+    next[parentId] = setTransition(parent, buttonId, id)
+  }
+  return { nodes: next }
+}
+
+/** Borra un nodo y limpia todas las referencias (transitions/nextNodeId) que apuntaban a él. */
+export function removeNode(def: FlowDefinition, id: string): FlowDefinition {
+  const next: Record<string, FlowNode> = { ...def.nodes }
+  delete next[id]
+  for (const [key, node] of Object.entries(next)) {
+    if (node.type === 'interactive_buttons') {
+      const transitions: Record<string, string> = {}
+      for (const [k, v] of Object.entries(node.transitions)) {
+        transitions[k] = v === id ? '' : v
+      }
+      next[key] = { ...node, transitions }
+    } else if (node.type === 'text_message' && node.nextNodeId === id) {
+      next[key] = { ...node, nextNodeId: undefined }
+    }
+  }
+  return { nodes: next }
+}
