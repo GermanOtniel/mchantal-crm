@@ -1,9 +1,9 @@
-import { ChevronLeft, ChevronRight, LogOut } from 'lucide-react'
+import { ChevronLeft, ChevronRight, LogOut, Megaphone } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useUIStore } from '@/store/uiStore'
 import { useAuthStore } from '@/store/authStore'
 import { queryClient } from '@/lib/queryClient'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, NavLink } from 'react-router-dom'
 
 export function Sidebar() {
   const { sidebarCollapsed, toggleSidebar } = useUIStore()
@@ -42,7 +42,22 @@ export function Sidebar() {
       </div>
 
       {/* Nav — los items se agregarán cuando se definan los módulos */}
-      <nav className="flex-1 overflow-y-auto py-4 px-2" />
+      <nav className="flex-1 overflow-y-auto py-4 px-2 space-y-1">
+        <NavLink
+          to="/campaigns"
+          className={({ isActive }) =>
+            cn(
+              'flex items-center gap-3 w-full px-3 py-2 rounded-lg text-sm transition-colors',
+              isActive
+                ? 'bg-[rgba(249,61,133,0.18)] text-white'
+                : 'text-white/65 hover:text-white hover:bg-white/[0.07]'
+            )
+          }
+        >
+          <Megaphone size={16} className="shrink-0" />
+          {!sidebarCollapsed && <span>Campañas</span>}
+        </NavLink>
+      </nav>
 
       {/* Footer */}
       <div className="border-t border-white/10 p-3">

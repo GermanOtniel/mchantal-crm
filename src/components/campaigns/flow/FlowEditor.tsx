@@ -1,0 +1,312 @@
+import { useState } from 'react'
+import {
+  ChevronRight,
+  ChevronDown,
+  Plus,
+  Trash2,
+  Flag,
+  MessagesSquare,
+  MessageSquare,
+} from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { Badge } from '@/components/ui/badge'
+import { cn } from '@/lib/utils'
+import {
+  MAX_BUTTONS,
+  addButton,
+  addClosingMessage,
+  addChildQuestion,
+  findEntryNodeId,
+  newInteractiveNode,
+  removeButton,
+  removeNode,
+  setButtonTitle,
+  setNodeBody,
+  type FlowDefinition,
+  type FlowNode,
+  type InteractiveButtonsNode,
+} from './flowModel'
+import { validateFlowDefinition, type ValidationIssue } from './flowValidator'
+
+type Props = {
+  value: FlowDefinition
+  onChange: (next: FlowDefinition) => void
+}
+
+export function FlowEditor({ value, onChange }: Props) {
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
+  const entryId = findEntryNodeId(value)
+
+  const issues = validateFlowDefinition(value)
+  const issuesByNode = new Map<string, ValidationIssue[]>()
+  for (const iss of issues) {
+    const nodeId = iss.field.match(/^flow\.nodes\.([^.]+)/)?.[1]
+    if (nodeId) {
+      const arr = issuesByNode.get(nodeId) ?? []
+      arr.push(iss)
+      issuesByNode.set(nodeId, arr)
+    }
+  }
+
+  function toggle(id: string) {
+    setCollapsed((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  function updateNode(id: string, patch: FlowNode) {
+    onChange({ nodes: { ...value.nodes, [id]: patch } })
+  }
+
+  if (!entryId) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-surface-border bg-surface-card p-8 text-center">
+        <MessagesSquare className="size-8 text-text-muted" />
+        <p className="text-sm text-text-muted">Aún no hay conversación. Empieza con el mensaje de bienvenida.</p>
+        <Button
+          type="button"
+          onClick={() => onChange({ entryNodeId: 'welcome', nodes: { welcome: newInteractiveNode('welcome', 'Hola {{folio}}, ¿qué te trae aquí?') } })}
+          className="gap-1.5"
+        >
+          <Plus className="size-4" /> Añadir bienvenida
+        </Button>
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-3">
+      <FlowTree
+        nodeId={entryId}
+        nodes={value.nodes}
+        depth={0}
+        collapsed={collapsed}
+        onToggle={toggle}
+        onUpdate={updateNode}
+        onRemove={(id) => onChange(removeNode(value, id))}
+        onAddChildQuestion={(parentId, buttonId) => onChange(addChildQuestion(value, parentId, buttonId))}
+        onAddClosingMessage={(parentId, buttonId) => onChange(addClosingMessage(value, parentId, buttonId))}
+        issuesByNode={issuesByNode}
+      />
+      {issues.length > 0 && (
+        <ul className="space-y-1 rounded-lg border border-destructive/30 bg-destructive-bg p-3">
+          {issues.map((iss, i) => (
+            <li key={i} className="text-xs text-destructive">{iss.message}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+type TreeProps = {
+  nodeId: string
+  nodes: Record<string, FlowNode>
+  depth: number
+  collapsed: Set<string>
+  onToggle: (id: string) => void
+  onUpdate: (id: string, patch: FlowNode) => void
+  onRemove: (id: string) => void
+  onAddChildQuestion: (parentId: string, buttonId: string) => void
+  onAddClosingMessage: (parentId: string, buttonId: string) => void
+  issuesByNode: Map<string, ValidationIssue[]>
+}
+
+function FlowTree({ nodeId, nodes, depth, collapsed, onToggle, onUpdate, onRemove, onAddChildQuestion, onAddClosingMessage, issuesByNode }: TreeProps) {
+  const node = nodes[nodeId]
+  if (!node) return null
+  const isCollapsed = collapsed.has(nodeId)
+  const nodeIssues = issuesByNode.get(nodeId) ?? []
+  const hasIssue = nodeIssues.length > 0
+
+  return (
+    <div className={cn('space-y-2', depth > 0 && 'border-l border-surface-border pl-4 ml-1')}>
+      {depth === 0 && (
+        <Badge variant="outline" className="border-brand-primary/40 text-brand-secondary-text">
+          <Flag className="mr-1 size-3" /> Inicio
+        </Badge>
+      )}
+
+      {node.type === 'interactive_buttons' ? (
+        <InteractiveCard
+          node={node}
+          hasIssue={hasIssue}
+          isCollapsed={isCollapsed}
+          onToggle={() => onToggle(nodeId)}
+          onUpdate={(patch) => onUpdate(nodeId, patch)}
+          onRemove={() => onRemove(nodeId)}
+        />
+      ) : (
+        <ClosingCard
+          node={node}
+          hasIssue={hasIssue}
+          onUpdate={(patch) => onUpdate(nodeId, patch)}
+          onRemove={() => onRemove(nodeId)}
+        />
+      )}
+
+      {node.type === 'interactive_buttons' && !isCollapsed &&
+        node.buttons.map((btn) => {
+          const target = node.transitions[btn.id]
+          return (
+            <div key={btn.id} className="space-y-2 pl-2">
+              <div className="flex items-center gap-1 text-xs text-text-muted">
+                <ChevronRight className="size-3" /> si eligen “{btn.title}”:
+              </div>
+              {target && nodes[target] ? (
+                <FlowTree
+                  nodeId={target}
+                  nodes={nodes}
+                  depth={depth + 1}
+                  collapsed={collapsed}
+                  onToggle={onToggle}
+                  onUpdate={onUpdate}
+                  onRemove={onRemove}
+                  onAddChildQuestion={onAddChildQuestion}
+                  onAddClosingMessage={onAddClosingMessage}
+                  issuesByNode={issuesByNode}
+                />
+              ) : (
+                <div className="flex flex-wrap items-center gap-2 pl-2">
+                  <Button variant="outline" size="sm" type="button" onClick={() => onAddChildQuestion(nodeId, btn.id)} className="gap-1.5">
+                    <MessagesSquare className="size-3.5" /> Sub-pregunta
+                  </Button>
+                  <Button variant="outline" size="sm" type="button" onClick={() => onAddClosingMessage(nodeId, btn.id)} className="gap-1.5">
+                    <MessageSquare className="size-3.5" /> Mensaje de cierre
+                  </Button>
+                </div>
+              )}
+            </div>
+          )
+        })}
+
+      {node.type === 'text_message' && node.nextNodeId && nodes[node.nextNodeId] && (
+        <FlowTree
+          nodeId={node.nextNodeId}
+          nodes={nodes}
+          depth={depth + 1}
+          collapsed={collapsed}
+          onToggle={onToggle}
+          onUpdate={onUpdate}
+          onRemove={onRemove}
+          onAddChildQuestion={onAddChildQuestion}
+          onAddClosingMessage={onAddClosingMessage}
+          issuesByNode={issuesByNode}
+        />
+      )}
+    </div>
+  )
+}
+
+function InteractiveCard({ node, hasIssue, isCollapsed, onToggle, onUpdate, onRemove }: {
+  node: InteractiveButtonsNode
+  hasIssue: boolean
+  isCollapsed: boolean
+  onToggle: () => void
+  onUpdate: (patch: FlowNode) => void
+  onRemove: () => void
+}) {
+  return (
+    <div
+      className={cn(
+        'rounded-lg border bg-surface-card p-3',
+        hasIssue ? 'border-destructive/30 ring-1 ring-destructive/20' : 'border-surface-border'
+      )}
+    >
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-1">
+          <Button variant="ghost" size="sm" type="button" onClick={onToggle} className="size-7 p-0" aria-label={isCollapsed ? 'Expandir' : 'Colapsar'}>
+            {isCollapsed ? <ChevronRight className="size-4" /> : <ChevronDown className="size-4" />}
+          </Button>
+          <span className="text-xs font-medium uppercase tracking-wide text-text-muted">Pregunta</span>
+          {isCollapsed && <span className="text-xs text-text-muted">· {node.buttons.length} respuestas</span>}
+        </div>
+        <Button variant="ghost" size="sm" type="button" onClick={onRemove} className="text-text-muted hover:text-destructive" aria-label="Eliminar pregunta">
+          <Trash2 className="size-3.5" />
+        </Button>
+      </div>
+
+      {!isCollapsed && (
+        <div className="mt-2 space-y-2" onClick={(e) => e.stopPropagation()}>
+          <Textarea
+            value={node.body}
+            onChange={(e) => onUpdate(setNodeBody(node, e.target.value))}
+            rows={2}
+            placeholder="Escribe la pregunta que verá el lead…"
+            className="resize-none"
+          />
+          <div className="space-y-1.5">
+            {node.buttons.map((btn) => (
+              <div key={btn.id} className="flex items-center gap-2">
+                <Input
+                  value={btn.title}
+                  onChange={(e) => onUpdate(setButtonTitle(node, btn.id, e.target.value))}
+                  className="h-8 flex-1"
+                  maxLength={20}
+                  placeholder="Texto del botón (máx 20)"
+                />
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  type="button"
+                  aria-label="Eliminar respuesta"
+                  onClick={() => onUpdate(removeButton(node, btn.id))}
+                  className="text-text-muted hover:text-destructive"
+                >
+                  <Trash2 className="size-3.5" />
+                </Button>
+              </div>
+            ))}
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              type="button"
+              disabled={node.buttons.length >= MAX_BUTTONS}
+              onClick={() => onUpdate(addButton(node, { title: `Opción ${node.buttons.length + 1}` }))}
+              className="gap-1.5"
+            >
+              <Plus className="size-3.5" /> Respuesta
+            </Button>
+            {node.buttons.length >= MAX_BUTTONS && (
+              <span className="text-xs text-text-muted">WhatsApp permite máximo 3 botones</span>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function ClosingCard({ node, hasIssue, onUpdate, onRemove }: {
+  node: Extract<FlowNode, { type: 'text_message' }>
+  hasIssue: boolean
+  onUpdate: (patch: FlowNode) => void
+  onRemove: () => void
+}) {
+  return (
+    <div className={cn('rounded-lg border border-l-2 border-l-brand-primary/30 bg-surface-card p-3', hasIssue ? 'border-destructive/30 ring-1 ring-destructive/20' : 'border-surface-border')}>
+      <div className="flex items-center justify-between">
+        <Badge variant="outline" className="text-text-muted">Cierre</Badge>
+        <Button variant="ghost" size="sm" type="button" onClick={onRemove} className="text-text-muted hover:text-destructive" aria-label="Eliminar cierre">
+          <Trash2 className="size-3.5" />
+        </Button>
+      </div>
+      <div className="mt-2" onClick={(e) => e.stopPropagation()}>
+        <Textarea
+          value={node.body}
+          onChange={(e) => onUpdate(setNodeBody(node, e.target.value))}
+          rows={2}
+          placeholder="Mensaje de cierre (ej. ¡Gracias! Te contactaremos.)"
+          className="resize-none"
+        />
+      </div>
+    </div>
+  )
+}
