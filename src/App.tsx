@@ -9,6 +9,7 @@ import { CampaignsListPage } from '@/pages/CampaignsListPage'
 import { CampaignFormPage } from '@/pages/CampaignFormPage'
 import { DictionariesPage } from '@/pages/DictionariesPage'
 import { DictionaryEditorPage } from '@/pages/DictionaryEditorPage'
+import { ExecutivesPage } from '@/pages/ExecutivesPage'
 
 function PrivateRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated } = useAuthStore()
@@ -45,6 +46,7 @@ export default function App() {
         <Route path="dictionaries" element={<DictionariesPage />} />
         <Route path="dictionaries/new" element={<DictionaryEditorPage />} />
         <Route path="dictionaries/:id/edit" element={<DictionaryEditorPage />} />
+        <Route path="executives" element={<ExecutivesPage />} />
       </Route>
 
       <Route
