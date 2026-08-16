@@ -22,12 +22,14 @@ import {
   addTextInputChild,
   addTextInputClosingMessage,
   addTextInputSubQuestion,
+  addTextInputOpenForCategory,
   findEntryNodeId,
   newInteractiveNode,
   removeButton,
   removeNode,
   setButtonTitle,
   setNodeBody,
+  setTransition,
   type FlowDefinition,
   type FlowNode,
   type InteractiveButtonsNode,
@@ -99,6 +101,7 @@ export function FlowEditor({ value, onChange }: Props) {
         onAddTextInput={(parentId, buttonId) => onChange(addTextInputChild(value, parentId, buttonId))}
         onAddTextInputClosing={(parentId, catId) => onChange(addTextInputClosingMessage(value, parentId, catId))}
         onAddTextInputSubQuestion={(parentId, catId) => onChange(addTextInputSubQuestion(value, parentId, catId))}
+        onAddTextInputOpenForCategory={(parentId, catId) => onChange(addTextInputOpenForCategory(value, parentId, catId))}
         issuesByNode={issuesByNode}
       />
       {issues.length > 0 && (
@@ -125,10 +128,11 @@ type TreeProps = {
   onAddTextInput: (parentId: string, buttonId: string) => void
   onAddTextInputClosing: (parentId: string, catId: string) => void
   onAddTextInputSubQuestion: (parentId: string, catId: string) => void
+  onAddTextInputOpenForCategory: (parentId: string, catId: string) => void
   issuesByNode: Map<string, ValidationIssue[]>
 }
 
-function FlowTree({ nodeId, nodes, depth, collapsed, onToggle, onUpdate, onRemove, onAddChildQuestion, onAddClosingMessage, onAddTextInput, onAddTextInputClosing, onAddTextInputSubQuestion, issuesByNode }: TreeProps) {
+function FlowTree({ nodeId, nodes, depth, collapsed, onToggle, onUpdate, onRemove, onAddChildQuestion, onAddClosingMessage, onAddTextInput, onAddTextInputClosing, onAddTextInputSubQuestion, onAddTextInputOpenForCategory, issuesByNode }: TreeProps) {
   const node = nodes[nodeId]
   if (!node) return null
   const isCollapsed = collapsed.has(nodeId)
@@ -161,6 +165,9 @@ function FlowTree({ nodeId, nodes, depth, collapsed, onToggle, onUpdate, onRemov
           onToggle={() => onToggle(nodeId)}
           onUpdate={(patch) => onUpdate(nodeId, patch)}
           onRemove={() => onRemove(nodeId)}
+          onAddClosing={(catId) => onAddTextInputClosing(nodeId, catId)}
+          onAddSubQuestion={(catId) => onAddTextInputSubQuestion(nodeId, catId)}
+          onAddOpen={(catId) => onAddTextInputOpenForCategory(nodeId, catId)}
         />
       ) : (
         <ClosingCard
@@ -193,6 +200,7 @@ function FlowTree({ nodeId, nodes, depth, collapsed, onToggle, onUpdate, onRemov
                   onAddTextInput={onAddTextInput}
                   onAddTextInputClosing={onAddTextInputClosing}
                   onAddTextInputSubQuestion={onAddTextInputSubQuestion}
+                  onAddTextInputOpenForCategory={onAddTextInputOpenForCategory}
                   issuesByNode={issuesByNode}
                 />
               ) : (
@@ -206,6 +214,19 @@ function FlowTree({ nodeId, nodes, depth, collapsed, onToggle, onUpdate, onRemov
                   <Button variant="outline" size="sm" type="button" onClick={() => onAddClosingMessage(nodeId, btn.id)} className="gap-1.5">
                     <MessageSquare className="size-3.5" /> Mensaje de cierre
                   </Button>
+                  <label className="flex items-center gap-1 text-xs text-text-muted">
+                    o a existente:
+                    <select
+                      value=""
+                      onChange={(e) => { if (e.target.value) onUpdate(nodeId, setTransition(node, btn.id, e.target.value)) }}
+                      className="h-7 rounded-md border border-surface-border bg-surface-card px-1 text-xs text-text-base"
+                    >
+                      <option value="">— elegir —</option>
+                      {Object.entries(nodes).filter(([id]) => id !== nodeId).map(([id, n]) => (
+                        <option key={id} value={id}>{labelFor(n, id)}</option>
+                      ))}
+                    </select>
+                  </label>
                 </div>
               )}
             </div>
@@ -232,6 +253,7 @@ function FlowTree({ nodeId, nodes, depth, collapsed, onToggle, onUpdate, onRemov
                 onAddTextInput={onAddTextInput}
                 onAddTextInputClosing={onAddTextInputClosing}
                 onAddTextInputSubQuestion={onAddTextInputSubQuestion}
+                onAddTextInputOpenForCategory={onAddTextInputOpenForCategory}
                 issuesByNode={issuesByNode}
               />
             ) : (
@@ -261,6 +283,7 @@ function FlowTree({ nodeId, nodes, depth, collapsed, onToggle, onUpdate, onRemov
           onAddTextInput={onAddTextInput}
           onAddTextInputClosing={onAddTextInputClosing}
           onAddTextInputSubQuestion={onAddTextInputSubQuestion}
+          onAddTextInputOpenForCategory={onAddTextInputOpenForCategory}
           issuesByNode={issuesByNode}
         />
       )}
@@ -347,6 +370,12 @@ function InteractiveCard({ node, hasIssue, isCollapsed, onToggle, onUpdate, onRe
       )}
     </div>
   )
+}
+
+function labelFor(n: FlowNode, id: string): string {
+  const body = 'body' in n ? n.body : ''
+  const prefix = n.type === 'text_message' ? 'Cierre' : n.type === 'text_input' ? 'Abierta' : 'Pregunta'
+  return `${prefix}: ${body?.slice(0, 30) || id}`
 }
 
 function ClosingCard({ node, hasIssue, onUpdate, onRemove }: {

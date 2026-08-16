@@ -270,6 +270,23 @@ export function addTextInputSubQuestion(
   return { nodes: next }
 }
 
+/** Crea una pregunta abierta (text_input) hija y la vincula a la categoría del text_input. */
+export function addTextInputOpenForCategory(
+  def: FlowDefinition,
+  parentId: string,
+  catId: string
+): FlowDefinition {
+  const nodes = def.nodes
+  const id = generateId(nodes, 'ask')
+  const child = newTextInputNode(id, '¿Qué más necesitas?')
+  const parent = nodes[parentId]
+  const next: Record<string, FlowNode> = { ...nodes, [id]: child }
+  if (parent && parent.type === 'text_input') {
+    next[parentId] = setTextInputTransition(parent, catId, id)
+  }
+  return { nodes: next }
+}
+
 /** Crea un nodo text_input hijo vinculado al botón de un interactive_buttons. */
 export function addTextInputChild(
   def: FlowDefinition,

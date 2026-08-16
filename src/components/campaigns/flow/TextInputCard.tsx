@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronRight, ChevronDown, Trash2, Sparkles } from 'lucide-react'
+import { ChevronRight, ChevronDown, Trash2, Sparkles, MessagesSquare, MessageSquare } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -31,9 +31,12 @@ type Props = {
   onToggle: () => void
   onUpdate: (patch: FlowNode) => void
   onRemove: () => void
+  onAddClosing: (catId: string) => void
+  onAddSubQuestion: (catId: string) => void
+  onAddOpen: (catId: string) => void
 }
 
-export function TextInputCard({ node, nodes, hasIssue, isCollapsed, onToggle, onUpdate, onRemove }: Props) {
+export function TextInputCard({ node, nodes, hasIssue, isCollapsed, onToggle, onUpdate, onRemove, onAddClosing, onAddSubQuestion, onAddOpen }: Props) {
   const { data: dictionaries } = useQuery({ queryKey: ['dictionaries'], queryFn: fetchDictionaries })
   const dict = dictionaries?.find((d) => d.id === node.matcher.dictionaryId)
   const categories = dict?.categories ?? []
@@ -105,6 +108,9 @@ export function TextInputCard({ node, nodes, hasIssue, isCollapsed, onToggle, on
                     nodeOptions={nodeOptions}
                     nodes={nodes}
                     onTarget={(target) => onUpdate(setTextInputTransition(node, cat.id, target))}
+                    onAddClosing={() => onAddClosing(cat.id)}
+                    onAddSubQuestion={() => onAddSubQuestion(cat.id)}
+                    onAddOpen={() => onAddOpen(cat.id)}
                   />
                 ))}
               </div>
@@ -125,31 +131,49 @@ export function TextInputCard({ node, nodes, hasIssue, isCollapsed, onToggle, on
   )
 }
 
-function CategoryTransitionRow({ catLabel, target, nodeOptions, nodes, onTarget }: {
+function CategoryTransitionRow({ catLabel, target, nodeOptions, nodes, onTarget, onAddClosing, onAddSubQuestion, onAddOpen }: {
   catLabel: string
   target: string
   nodeOptions: [id: string, node: FlowNode][]
   nodes: Record<string, FlowNode>
   onTarget: (target: string) => void
+  onAddClosing: () => void
+  onAddSubQuestion: () => void
+  onAddOpen: () => void
 }) {
   const targetNode = target ? nodes[target] : undefined
   return (
-    <div className="flex items-center gap-2">
-      <span className="text-xs text-text-muted w-28 shrink-0 truncate" title={catLabel}>{catLabel}</span>
-      <select
-        value={target}
-        onChange={(e) => onTarget(e.target.value)}
-        className="h-8 flex-1 rounded-md border border-surface-border bg-surface-card px-2 text-sm text-text-base"
-      >
-        <option value="">— sin destino —</option>
-        {nodeOptions.map(([id, n]) => (
-          <option key={id} value={id}>{nodeLabel(n, id)}</option>
-        ))}
-      </select>
-      {targetNode && (
-        <Badge variant="outline" className="border-surface-border text-text-muted">
-          {targetNode.type === 'text_message' ? 'cierre' : targetNode.type === 'text_input' ? 'abierta' : 'pregunta'}
-        </Badge>
+    <div className="rounded-md border border-surface-border p-2 space-y-2">
+      <div className="flex items-center gap-2">
+        <span className="text-xs text-text-muted w-28 shrink-0 truncate" title={catLabel}>{catLabel}</span>
+        <select
+          value={target}
+          onChange={(e) => onTarget(e.target.value)}
+          className="h-8 flex-1 rounded-md border border-surface-border bg-surface-card px-2 text-sm text-text-base"
+        >
+          <option value="">— sin destino —</option>
+          {nodeOptions.map(([id, n]) => (
+            <option key={id} value={id}>{nodeLabel(n, id)}</option>
+          ))}
+        </select>
+        {targetNode && (
+          <Badge variant="outline" className="border-surface-border text-text-muted">
+            {targetNode.type === 'text_message' ? 'cierre' : targetNode.type === 'text_input' ? 'abierta' : 'pregunta'}
+          </Badge>
+        )}
+      </div>
+      {!target && (
+        <div className="flex flex-wrap items-center gap-1.5 pl-[7.5rem]">
+          <Button variant="outline" size="xs" type="button" onClick={onAddSubQuestion} className="gap-1">
+            <MessagesSquare className="size-3" /> Sub-pregunta
+          </Button>
+          <Button variant="outline" size="xs" type="button" onClick={onAddOpen} className="gap-1">
+            <Sparkles className="size-3" /> Pregunta abierta
+          </Button>
+          <Button variant="outline" size="xs" type="button" onClick={onAddClosing} className="gap-1">
+            <MessageSquare className="size-3" /> Cierre
+          </Button>
+        </div>
       )}
     </div>
   )
