@@ -7,6 +7,7 @@ import {
   Flag,
   MessagesSquare,
   MessageSquare,
+  Sparkles,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -18,6 +19,9 @@ import {
   addButton,
   addClosingMessage,
   addChildQuestion,
+  addTextInputChild,
+  addTextInputClosingMessage,
+  addTextInputSubQuestion,
   findEntryNodeId,
   newInteractiveNode,
   removeButton,
@@ -29,6 +33,7 @@ import {
   type InteractiveButtonsNode,
 } from './flowModel'
 import { validateFlowDefinition, type ValidationIssue } from './flowValidator'
+import { TextInputCard } from './TextInputCard'
 
 type Props = {
   value: FlowDefinition
@@ -91,6 +96,9 @@ export function FlowEditor({ value, onChange }: Props) {
         onRemove={(id) => onChange(removeNode(value, id))}
         onAddChildQuestion={(parentId, buttonId) => onChange(addChildQuestion(value, parentId, buttonId))}
         onAddClosingMessage={(parentId, buttonId) => onChange(addClosingMessage(value, parentId, buttonId))}
+        onAddTextInput={(parentId, buttonId) => onChange(addTextInputChild(value, parentId, buttonId))}
+        onAddTextInputClosing={(parentId, catId) => onChange(addTextInputClosingMessage(value, parentId, catId))}
+        onAddTextInputSubQuestion={(parentId, catId) => onChange(addTextInputSubQuestion(value, parentId, catId))}
         issuesByNode={issuesByNode}
       />
       {issues.length > 0 && (
@@ -114,10 +122,13 @@ type TreeProps = {
   onRemove: (id: string) => void
   onAddChildQuestion: (parentId: string, buttonId: string) => void
   onAddClosingMessage: (parentId: string, buttonId: string) => void
+  onAddTextInput: (parentId: string, buttonId: string) => void
+  onAddTextInputClosing: (parentId: string, catId: string) => void
+  onAddTextInputSubQuestion: (parentId: string, catId: string) => void
   issuesByNode: Map<string, ValidationIssue[]>
 }
 
-function FlowTree({ nodeId, nodes, depth, collapsed, onToggle, onUpdate, onRemove, onAddChildQuestion, onAddClosingMessage, issuesByNode }: TreeProps) {
+function FlowTree({ nodeId, nodes, depth, collapsed, onToggle, onUpdate, onRemove, onAddChildQuestion, onAddClosingMessage, onAddTextInput, onAddTextInputClosing, onAddTextInputSubQuestion, issuesByNode }: TreeProps) {
   const node = nodes[nodeId]
   if (!node) return null
   const isCollapsed = collapsed.has(nodeId)
@@ -142,16 +153,15 @@ function FlowTree({ nodeId, nodes, depth, collapsed, onToggle, onUpdate, onRemov
           onRemove={() => onRemove(nodeId)}
         />
       ) : node.type === 'text_input' ? (
-        <div className={cn('rounded-lg border bg-surface-card p-3', hasIssue ? 'border-destructive/30 ring-1 ring-destructive/20' : 'border-surface-border')}>
-          <div className="flex items-center justify-between">
-            <Badge variant="outline" className="text-text-muted">Pregunta abierta</Badge>
-            <Button variant="ghost" size="sm" type="button" onClick={() => onRemove(nodeId)} className="text-text-muted hover:text-destructive" aria-label="Eliminar">
-              <Trash2 className="size-3.5" />
-            </Button>
-          </div>
-          <p className="mt-2 text-sm text-text-base">{node.body || '(prompt vacío)'}</p>
-          <p className="mt-1 text-xs text-text-muted">Editor completo de pregunta abierta: Fase 7</p>
-        </div>
+        <TextInputCard
+          node={node}
+          nodes={nodes}
+          hasIssue={hasIssue}
+          isCollapsed={isCollapsed}
+          onToggle={() => onToggle(nodeId)}
+          onUpdate={(patch) => onUpdate(nodeId, patch)}
+          onRemove={() => onRemove(nodeId)}
+        />
       ) : (
         <ClosingCard
           node={node}
@@ -180,12 +190,18 @@ function FlowTree({ nodeId, nodes, depth, collapsed, onToggle, onUpdate, onRemov
                   onRemove={onRemove}
                   onAddChildQuestion={onAddChildQuestion}
                   onAddClosingMessage={onAddClosingMessage}
+                  onAddTextInput={onAddTextInput}
+                  onAddTextInputClosing={onAddTextInputClosing}
+                  onAddTextInputSubQuestion={onAddTextInputSubQuestion}
                   issuesByNode={issuesByNode}
                 />
               ) : (
                 <div className="flex flex-wrap items-center gap-2 pl-2">
                   <Button variant="outline" size="sm" type="button" onClick={() => onAddChildQuestion(nodeId, btn.id)} className="gap-1.5">
                     <MessagesSquare className="size-3.5" /> Sub-pregunta
+                  </Button>
+                  <Button variant="outline" size="sm" type="button" onClick={() => onAddTextInput(nodeId, btn.id)} className="gap-1.5">
+                    <Sparkles className="size-3.5" /> Pregunta abierta
                   </Button>
                   <Button variant="outline" size="sm" type="button" onClick={() => onAddClosingMessage(nodeId, btn.id)} className="gap-1.5">
                     <MessageSquare className="size-3.5" /> Mensaje de cierre
@@ -195,6 +211,41 @@ function FlowTree({ nodeId, nodes, depth, collapsed, onToggle, onUpdate, onRemov
             </div>
           )
         })}
+
+      {node.type === 'text_input' && !isCollapsed &&
+        Object.entries(node.transitions).map(([catId, target]) => (
+          <div key={catId} className="space-y-2 pl-2">
+            <div className="flex items-center gap-1 text-xs text-text-muted">
+              <ChevronRight className="size-3" /> si escribe “{catId}”:
+            </div>
+            {target && nodes[target] ? (
+              <FlowTree
+                nodeId={target}
+                nodes={nodes}
+                depth={depth + 1}
+                collapsed={collapsed}
+                onToggle={onToggle}
+                onUpdate={onUpdate}
+                onRemove={onRemove}
+                onAddChildQuestion={onAddChildQuestion}
+                onAddClosingMessage={onAddClosingMessage}
+                onAddTextInput={onAddTextInput}
+                onAddTextInputClosing={onAddTextInputClosing}
+                onAddTextInputSubQuestion={onAddTextInputSubQuestion}
+                issuesByNode={issuesByNode}
+              />
+            ) : (
+              <div className="flex flex-wrap items-center gap-2 pl-2">
+                <Button variant="outline" size="sm" type="button" onClick={() => onAddTextInputSubQuestion(nodeId, catId)} className="gap-1.5">
+                  <MessagesSquare className="size-3.5" /> Sub-pregunta
+                </Button>
+                <Button variant="outline" size="sm" type="button" onClick={() => onAddTextInputClosing(nodeId, catId)} className="gap-1.5">
+                  <MessageSquare className="size-3.5" /> Mensaje de cierre
+                </Button>
+              </div>
+            )}
+          </div>
+        ))}
 
       {node.type === 'text_message' && node.nextNodeId && nodes[node.nextNodeId] && (
         <FlowTree
@@ -207,6 +258,9 @@ function FlowTree({ nodeId, nodes, depth, collapsed, onToggle, onUpdate, onRemov
           onRemove={onRemove}
           onAddChildQuestion={onAddChildQuestion}
           onAddClosingMessage={onAddClosingMessage}
+          onAddTextInput={onAddTextInput}
+          onAddTextInputClosing={onAddTextInputClosing}
+          onAddTextInputSubQuestion={onAddTextInputSubQuestion}
           issuesByNode={issuesByNode}
         />
       )}

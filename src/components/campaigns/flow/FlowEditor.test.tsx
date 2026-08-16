@@ -1,7 +1,18 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { FlowEditor } from './FlowEditor'
-import { newInteractiveNode, type FlowDefinition, type InteractiveButtonsNode } from './flowModel'
+import { newInteractiveNode, newTextInputNode, type FlowDefinition, type InteractiveButtonsNode } from './flowModel'
+
+vi.mock('@/lib/api/matcher-dictionaries', () => ({
+  fetchDictionaries: vi.fn(async () => [
+    { id: 'd1', slug: 'estados-de-mexico', name: 'Estados de México', categories: [{ id: 'jalisco', label: 'Jalisco', aliases: ['jalisco', 'guadalajara'] }, { id: 'nuevo_leon', label: 'Nuevo León', aliases: ['nuevo leon', 'monterrey'] }], isSystem: true },
+  ]),
+}))
+vi.mock('@/lib/api/executives', () => ({
+  fetchExecutives: vi.fn(async () => []),
+}))
 
 function withWelcome(): FlowDefinition {
   return { nodes: { welcome: newInteractiveNode('welcome', 'Hola, ¿qué quieres?') } } as unknown as FlowDefinition
@@ -58,5 +69,49 @@ describe('FlowEditor', () => {
     expect(nodes.welcome).toBeDefined()
     expect((nodes.welcome as InteractiveButtonsNode).type).toBe('interactive_buttons')
     expect((next as FlowDefinition).entryNodeId).toBe('welcome')
+  })
+})
+describe('FlowEditor — text_input', () => {
+  function flowWithTextInput(): FlowDefinition {
+    return {
+      nodes: {
+        welcome: {
+          id: 'welcome', type: 'interactive_buttons', body: '¿?',
+          buttons: [{ id: 'cotizar', title: 'Cotizar' }],
+          transitions: { cotizar: 'ask_estado' },
+          onFreeText: 'reprompt' as const,
+        },
+        ask_estado: newTextInputNode('ask_estado', '¿De qué estado nos escribes?'),
+      },
+    } as unknown as FlowDefinition
+  }
+
+  function renderWithProviders(value: FlowDefinition, onChange: (n: FlowDefinition) => void = () => {}) {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    return render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <FlowEditor value={value} onChange={onChange} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+  }
+
+  it('muestra el prompt, el selector de diccionario y la caja de asignación', async () => {
+    renderWithProviders(flowWithTextInput())
+    expect(screen.getByDisplayValue('¿De qué estado nos escribes?')).toBeInTheDocument()
+    expect(screen.getByText('Asignación')).toBeInTheDocument()
+    // el diccionario se carga async
+    const dictSelect = await screen.findByLabelText('Diccionario')
+    expect(dictSelect).toBeInTheDocument()
+  })
+
+  it('al elegir modo "Pool por cobertura" llama a onChange con assignment pool', async () => {
+    let next: FlowDefinition | undefined
+    renderWithProviders(flowWithTextInput(), (n) => (next = n))
+    await screen.findByLabelText('Diccionario')
+    fireEvent.click(screen.getByRole('button', { name: 'Pool por cobertura' }))
+    const node = (next as FlowDefinition).nodes.ask_estado as { assignment?: { mode: string } }
+    expect(node.assignment?.mode).toBe('pool')
   })
 })

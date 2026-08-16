@@ -187,7 +187,102 @@ export function removeNode(def: FlowDefinition, id: string): FlowDefinition {
       next[key] = { ...node, transitions }
     } else if (node.type === 'text_message' && node.nextNodeId === id) {
       next[key] = { ...node, nextNodeId: undefined }
+    } else if (node.type === 'text_input') {
+      const transitions: Record<string, string> = {}
+      for (const [k, v] of Object.entries(node.transitions)) {
+        transitions[k] = v === id ? '' : v
+      }
+      const fallback = node.fallback
+      const cleanedFallback = typeof fallback === 'object' && fallback !== null && fallback.transition === id ? 'reprompt' : fallback
+      next[key] = { ...node, transitions, fallback: cleanedFallback }
     }
+  }
+  return { nodes: next }
+}
+
+// ── Helpers para text_input ──
+
+export function setTextInputBody<T extends TextInputNode>(node: T, body: string): T {
+  return { ...node, body }
+}
+
+export function setTextInputStoreAs<T extends TextInputNode>(node: T, storeAs: string): T {
+  return { ...node, storeAs }
+}
+
+export function setTextInputDictionary<T extends TextInputNode>(node: T, dictionaryId: string): T {
+  return { ...node, matcher: { dictionaryId } }
+}
+
+export function setTextInputTransition<T extends TextInputNode>(node: T, catId: string, targetNodeId: string): T {
+  return { ...node, transitions: { ...node.transitions, [catId]: targetNodeId } }
+}
+
+export function setTextInputAssignment<T extends TextInputNode>(node: T, assignment: AssignmentDirective | undefined): T {
+  return { ...node, assignment }
+}
+
+export function setTextInputFallback<T extends TextInputNode>(node: T, fallback: TextInputNode['fallback']): T {
+  return { ...node, fallback }
+}
+
+export function setTextInputOverride<T extends TextInputNode>(node: T, catId: string, directive: AssignmentDirective | undefined): T {
+  const overrides = { ...(node.assignmentOverrides ?? {}) }
+  if (directive === undefined) {
+    delete overrides[catId]
+  } else {
+    overrides[catId] = directive
+  }
+  return { ...node, assignmentOverrides: Object.keys(overrides).length ? overrides : undefined }
+}
+
+/** Crea un mensaje de cierre y lo vincula a la categoría del text_input. */
+export function addTextInputClosingMessage(
+  def: FlowDefinition,
+  parentId: string,
+  catId: string
+): FlowDefinition {
+  const nodes = def.nodes
+  const id = generateId(nodes, 'closing')
+  const child = newTextNode(id, '¡Gracias! Te contactaremos.')
+  const parent = nodes[parentId]
+  const next: Record<string, FlowNode> = { ...nodes, [id]: child }
+  if (parent && parent.type === 'text_input') {
+    next[parentId] = setTextInputTransition(parent, catId, id)
+  }
+  return { nodes: next }
+}
+
+/** Crea una sub-pregunta (interactive) y la vincula a la categoría del text_input. */
+export function addTextInputSubQuestion(
+  def: FlowDefinition,
+  parentId: string,
+  catId: string
+): FlowDefinition {
+  const nodes = def.nodes
+  const id = generateId(nodes, 'q')
+  const child = newInteractiveNode(id, 'Nueva pregunta')
+  const parent = nodes[parentId]
+  const next: Record<string, FlowNode> = { ...nodes, [id]: child }
+  if (parent && parent.type === 'text_input') {
+    next[parentId] = setTextInputTransition(parent, catId, id)
+  }
+  return { nodes: next }
+}
+
+/** Crea un nodo text_input hijo vinculado al botón de un interactive_buttons. */
+export function addTextInputChild(
+  def: FlowDefinition,
+  parentId: string,
+  buttonId: string
+): FlowDefinition {
+  const nodes = def.nodes
+  const id = generateId(nodes, 'ask')
+  const child = newTextInputNode(id, '¿Qué necesitas?')
+  const parent = nodes[parentId]
+  const next: Record<string, FlowNode> = { ...nodes, [id]: child }
+  if (parent && parent.type === 'interactive_buttons') {
+    next[parentId] = setTransition(parent, buttonId, id)
   }
   return { nodes: next }
 }
