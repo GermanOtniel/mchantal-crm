@@ -81,7 +81,7 @@ describe('FlowEditor — text_input', () => {
           transitions: { cotizar: 'ask_estado' },
           onFreeText: 'reprompt' as const,
         },
-        ask_estado: newTextInputNode('ask_estado', '¿De qué estado nos escribes?'),
+        ask_estado: { ...newTextInputNode('ask_estado', '¿De qué estado nos escribes?'), matcher: { dictionaryId: 'd1' } },
       },
     } as unknown as FlowDefinition
   }
@@ -113,5 +113,19 @@ describe('FlowEditor — text_input', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Pool por cobertura' }))
     const node = (next as FlowDefinition).nodes.ask_estado as { assignment?: { mode: string } }
     expect(node.assignment?.mode).toBe('pool')
+  })
+
+  it('por defecto no muestra todas las categorías; muestra destino general y checkbox de excepciones', async () => {
+    renderWithProviders(flowWithTextInput())
+    await screen.findByText('Destino (cualquier categoría detectada)')
+    expect(screen.queryByText('Jalisco')).not.toBeInTheDocument()
+  })
+
+  it('al marcar el checkbox de excepciones aparece el CategoryPicker buscador', async () => {
+    renderWithProviders(flowWithTextInput())
+    await screen.findByLabelText('Diccionario')
+    const checkbox = await screen.findByRole('checkbox')
+    fireEvent.click(checkbox)
+    expect(await screen.findByPlaceholderText('Busca categorías para darles un destino especial…')).toBeInTheDocument()
   })
 })

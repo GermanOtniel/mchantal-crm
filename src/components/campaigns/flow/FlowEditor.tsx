@@ -23,6 +23,9 @@ import {
   addTextInputClosingMessage,
   addTextInputSubQuestion,
   addTextInputOpenForCategory,
+  addTextInputDefaultClosingMessage,
+  addTextInputDefaultSubQuestion,
+  addTextInputDefaultOpen,
   findEntryNodeId,
   newInteractiveNode,
   removeButton,
@@ -102,6 +105,9 @@ export function FlowEditor({ value, onChange }: Props) {
         onAddTextInputClosing={(parentId, catId) => onChange(addTextInputClosingMessage(value, parentId, catId))}
         onAddTextInputSubQuestion={(parentId, catId) => onChange(addTextInputSubQuestion(value, parentId, catId))}
         onAddTextInputOpenForCategory={(parentId, catId) => onChange(addTextInputOpenForCategory(value, parentId, catId))}
+        onAddTextInputDefaultClosing={(parentId) => onChange(addTextInputDefaultClosingMessage(value, parentId))}
+        onAddTextInputDefaultSubQuestion={(parentId) => onChange(addTextInputDefaultSubQuestion(value, parentId))}
+        onAddTextInputDefaultOpen={(parentId) => onChange(addTextInputDefaultOpen(value, parentId))}
         issuesByNode={issuesByNode}
       />
       {issues.length > 0 && (
@@ -129,10 +135,13 @@ type TreeProps = {
   onAddTextInputClosing: (parentId: string, catId: string) => void
   onAddTextInputSubQuestion: (parentId: string, catId: string) => void
   onAddTextInputOpenForCategory: (parentId: string, catId: string) => void
+  onAddTextInputDefaultClosing: (parentId: string) => void
+  onAddTextInputDefaultSubQuestion: (parentId: string) => void
+  onAddTextInputDefaultOpen: (parentId: string) => void
   issuesByNode: Map<string, ValidationIssue[]>
 }
 
-function FlowTree({ nodeId, nodes, depth, collapsed, onToggle, onUpdate, onRemove, onAddChildQuestion, onAddClosingMessage, onAddTextInput, onAddTextInputClosing, onAddTextInputSubQuestion, onAddTextInputOpenForCategory, issuesByNode }: TreeProps) {
+function FlowTree({ nodeId, nodes, depth, collapsed, onToggle, onUpdate, onRemove, onAddChildQuestion, onAddClosingMessage, onAddTextInput, onAddTextInputClosing, onAddTextInputSubQuestion, onAddTextInputOpenForCategory, onAddTextInputDefaultClosing, onAddTextInputDefaultSubQuestion, onAddTextInputDefaultOpen, issuesByNode }: TreeProps) {
   const node = nodes[nodeId]
   if (!node) return null
   const isCollapsed = collapsed.has(nodeId)
@@ -168,6 +177,9 @@ function FlowTree({ nodeId, nodes, depth, collapsed, onToggle, onUpdate, onRemov
           onAddClosing={(catId) => onAddTextInputClosing(nodeId, catId)}
           onAddSubQuestion={(catId) => onAddTextInputSubQuestion(nodeId, catId)}
           onAddOpen={(catId) => onAddTextInputOpenForCategory(nodeId, catId)}
+          onAddDefaultClosing={() => onAddTextInputDefaultClosing(nodeId)}
+          onAddDefaultSubQuestion={() => onAddTextInputDefaultSubQuestion(nodeId)}
+          onAddDefaultOpen={() => onAddTextInputDefaultOpen(nodeId)}
         />
       ) : (
         <ClosingCard
@@ -201,6 +213,9 @@ function FlowTree({ nodeId, nodes, depth, collapsed, onToggle, onUpdate, onRemov
                   onAddTextInputClosing={onAddTextInputClosing}
                   onAddTextInputSubQuestion={onAddTextInputSubQuestion}
                   onAddTextInputOpenForCategory={onAddTextInputOpenForCategory}
+                  onAddTextInputDefaultClosing={onAddTextInputDefaultClosing}
+                  onAddTextInputDefaultSubQuestion={onAddTextInputDefaultSubQuestion}
+                  onAddTextInputDefaultOpen={onAddTextInputDefaultOpen}
                   issuesByNode={issuesByNode}
                 />
               ) : (
@@ -233,41 +248,46 @@ function FlowTree({ nodeId, nodes, depth, collapsed, onToggle, onUpdate, onRemov
           )
         })}
 
-      {node.type === 'text_input' && !isCollapsed &&
-        Object.entries(node.transitions).map(([catId, target]) => (
-          <div key={catId} className="space-y-2 pl-2">
+      {node.type === 'text_input' && !isCollapsed && (() => {
+        const rendered = new Set<string>()
+        const trees: { key: string; label: string; target: string }[] = []
+        if (node.defaultTransition && nodes[node.defaultTransition]) {
+          trees.push({ key: 'default', label: 'cualquier categoría', target: node.defaultTransition })
+          rendered.add(node.defaultTransition)
+        }
+        for (const [catId, target] of Object.entries(node.transitions)) {
+          if (target && nodes[target] && !rendered.has(target)) {
+            trees.push({ key: catId, label: catId, target })
+            rendered.add(target)
+          }
+        }
+        return trees.map(({ key, label, target }) => (
+          <div key={key} className="space-y-2 pl-2">
             <div className="flex items-center gap-1 text-xs text-text-muted">
-              <ChevronRight className="size-3" /> si escribe “{catId}”:
+              <ChevronRight className="size-3" /> si escribe “{label}”:
             </div>
-            {target && nodes[target] ? (
-              <FlowTree
-                nodeId={target}
-                nodes={nodes}
-                depth={depth + 1}
-                collapsed={collapsed}
-                onToggle={onToggle}
-                onUpdate={onUpdate}
-                onRemove={onRemove}
-                onAddChildQuestion={onAddChildQuestion}
-                onAddClosingMessage={onAddClosingMessage}
-                onAddTextInput={onAddTextInput}
-                onAddTextInputClosing={onAddTextInputClosing}
-                onAddTextInputSubQuestion={onAddTextInputSubQuestion}
-                onAddTextInputOpenForCategory={onAddTextInputOpenForCategory}
-                issuesByNode={issuesByNode}
-              />
-            ) : (
-              <div className="flex flex-wrap items-center gap-2 pl-2">
-                <Button variant="outline" size="sm" type="button" onClick={() => onAddTextInputSubQuestion(nodeId, catId)} className="gap-1.5">
-                  <MessagesSquare className="size-3.5" /> Sub-pregunta
-                </Button>
-                <Button variant="outline" size="sm" type="button" onClick={() => onAddTextInputClosing(nodeId, catId)} className="gap-1.5">
-                  <MessageSquare className="size-3.5" /> Mensaje de cierre
-                </Button>
-              </div>
-            )}
+            <FlowTree
+              nodeId={target}
+              nodes={nodes}
+              depth={depth + 1}
+              collapsed={collapsed}
+              onToggle={onToggle}
+              onUpdate={onUpdate}
+              onRemove={onRemove}
+              onAddChildQuestion={onAddChildQuestion}
+              onAddClosingMessage={onAddClosingMessage}
+              onAddTextInput={onAddTextInput}
+              onAddTextInputClosing={onAddTextInputClosing}
+              onAddTextInputSubQuestion={onAddTextInputSubQuestion}
+              onAddTextInputOpenForCategory={onAddTextInputOpenForCategory}
+              onAddTextInputDefaultClosing={onAddTextInputDefaultClosing}
+              onAddTextInputDefaultSubQuestion={onAddTextInputDefaultSubQuestion}
+              onAddTextInputDefaultOpen={onAddTextInputDefaultOpen}
+              issuesByNode={issuesByNode}
+            />
           </div>
-        ))}
+        ))
+      })()}
 
       {node.type === 'text_message' && node.nextNodeId && nodes[node.nextNodeId] && (
         <FlowTree
@@ -284,6 +304,9 @@ function FlowTree({ nodeId, nodes, depth, collapsed, onToggle, onUpdate, onRemov
           onAddTextInputClosing={onAddTextInputClosing}
           onAddTextInputSubQuestion={onAddTextInputSubQuestion}
           onAddTextInputOpenForCategory={onAddTextInputOpenForCategory}
+          onAddTextInputDefaultClosing={onAddTextInputDefaultClosing}
+          onAddTextInputDefaultSubQuestion={onAddTextInputDefaultSubQuestion}
+          onAddTextInputDefaultOpen={onAddTextInputDefaultOpen}
           issuesByNode={issuesByNode}
         />
       )}

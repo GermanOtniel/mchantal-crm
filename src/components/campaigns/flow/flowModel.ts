@@ -23,7 +23,8 @@ export type TextInputNode = {
   body: string
   storeAs: string
   matcher: { dictionaryId: string }
-  transitions: Record<string, string> // categoryId → nodeId
+  transitions: Record<string, string> // categoryId → nodeId (overrides)
+  defaultTransition?: string // destino general para cualquier categoría detectada
   fallback?: 'reprompt' | { transition: string }
   assignment?: AssignmentDirective // default para todas las categorías
   assignmentOverrides?: Record<string, AssignmentDirective> // categoryId → directiva (excepciones)
@@ -226,6 +227,10 @@ export function setTextInputFallback<T extends TextInputNode>(node: T, fallback:
   return { ...node, fallback }
 }
 
+export function setTextInputDefaultTransition<T extends TextInputNode>(node: T, targetNodeId: string): T {
+  return { ...node, defaultTransition: targetNodeId }
+}
+
 export function setTextInputOverride<T extends TextInputNode>(node: T, catId: string, directive: AssignmentDirective | undefined): T {
   const overrides = { ...(node.assignmentOverrides ?? {}) }
   if (directive === undefined) {
@@ -283,6 +288,45 @@ export function addTextInputOpenForCategory(
   const next: Record<string, FlowNode> = { ...nodes, [id]: child }
   if (parent && parent.type === 'text_input') {
     next[parentId] = setTextInputTransition(parent, catId, id)
+  }
+  return { nodes: next }
+}
+
+/** Crea un cierre y lo vincula al defaultTransition del text_input (destino general). */
+export function addTextInputDefaultClosingMessage(def: FlowDefinition, parentId: string): FlowDefinition {
+  const nodes = def.nodes
+  const id = generateId(nodes, 'closing')
+  const child = newTextNode(id, '¡Gracias! Te contactaremos.')
+  const parent = nodes[parentId]
+  const next: Record<string, FlowNode> = { ...nodes, [id]: child }
+  if (parent && parent.type === 'text_input') {
+    next[parentId] = setTextInputDefaultTransition(parent, id)
+  }
+  return { nodes: next }
+}
+
+/** Crea una sub-pregunta (interactive) y la vincula al defaultTransition del text_input. */
+export function addTextInputDefaultSubQuestion(def: FlowDefinition, parentId: string): FlowDefinition {
+  const nodes = def.nodes
+  const id = generateId(nodes, 'q')
+  const child = newInteractiveNode(id, 'Nueva pregunta')
+  const parent = nodes[parentId]
+  const next: Record<string, FlowNode> = { ...nodes, [id]: child }
+  if (parent && parent.type === 'text_input') {
+    next[parentId] = setTextInputDefaultTransition(parent, id)
+  }
+  return { nodes: next }
+}
+
+/** Crea una pregunta abierta (text_input) y la vincula al defaultTransition del text_input. */
+export function addTextInputDefaultOpen(def: FlowDefinition, parentId: string): FlowDefinition {
+  const nodes = def.nodes
+  const id = generateId(nodes, 'ask')
+  const child = newTextInputNode(id, '¿Qué más necesitas?')
+  const parent = nodes[parentId]
+  const next: Record<string, FlowNode> = { ...nodes, [id]: child }
+  if (parent && parent.type === 'text_input') {
+    next[parentId] = setTextInputDefaultTransition(parent, id)
   }
   return { nodes: next }
 }

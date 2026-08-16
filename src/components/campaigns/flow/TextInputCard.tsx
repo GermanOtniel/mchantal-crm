@@ -11,14 +11,15 @@ import { cn } from '@/lib/utils'
 import { fetchDictionaries } from '@/lib/api/matcher-dictionaries'
 import { fetchExecutives } from '@/lib/api/executives'
 import type { AssignmentDirective, PoolSelector } from '@/lib/matcher/types'
+import { CategoryPicker } from '@/components/dictionaries/CategoryPicker'
 import {
   setTextInputBody,
   setTextInputStoreAs,
   setTextInputDictionary,
   setTextInputTransition,
+  setTextInputDefaultTransition,
   setTextInputAssignment,
   setTextInputFallback,
-  setTextInputOverride,
   type FlowNode,
   type TextInputNode,
 } from './flowModel'
@@ -34,9 +35,12 @@ type Props = {
   onAddClosing: (catId: string) => void
   onAddSubQuestion: (catId: string) => void
   onAddOpen: (catId: string) => void
+  onAddDefaultClosing: () => void
+  onAddDefaultSubQuestion: () => void
+  onAddDefaultOpen: () => void
 }
 
-export function TextInputCard({ node, nodes, hasIssue, isCollapsed, onToggle, onUpdate, onRemove, onAddClosing, onAddSubQuestion, onAddOpen }: Props) {
+export function TextInputCard({ node, nodes, hasIssue, isCollapsed, onToggle, onUpdate, onRemove, onAddClosing, onAddSubQuestion, onAddOpen, onAddDefaultClosing, onAddDefaultSubQuestion, onAddDefaultOpen }: Props) {
   const { data: dictionaries } = useQuery({ queryKey: ['dictionaries'], queryFn: fetchDictionaries })
   const dict = dictionaries?.find((d) => d.id === node.matcher.dictionaryId)
   const categories = dict?.categories ?? []
@@ -96,25 +100,19 @@ export function TextInputCard({ node, nodes, hasIssue, isCollapsed, onToggle, on
           </div>
 
           {categories.length > 0 && (
-            <div className="space-y-1.5">
-              <Label>Destino por categoría detectada</Label>
-              <p className="text-xs text-text-muted">Si el lead escribe algo que matchea una categoría, ¿a qué nodo va?</p>
-              <div className="space-y-1.5">
-                {categories.map((cat) => (
-                  <CategoryTransitionRow
-                    key={cat.id}
-                    catLabel={cat.label}
-                    target={node.transitions[cat.id] ?? ''}
-                    nodeOptions={nodeOptions}
-                    nodes={nodes}
-                    onTarget={(target) => onUpdate(setTextInputTransition(node, cat.id, target))}
-                    onAddClosing={() => onAddClosing(cat.id)}
-                    onAddSubQuestion={() => onAddSubQuestion(cat.id)}
-                    onAddOpen={() => onAddOpen(cat.id)}
-                  />
-                ))}
-              </div>
-            </div>
+            <DestinationSection
+              node={node}
+              categories={categories}
+              nodeOptions={nodeOptions}
+              nodes={nodes}
+              onUpdate={onUpdate}
+              onAddDefaultClosing={onAddDefaultClosing}
+              onAddDefaultSubQuestion={onAddDefaultSubQuestion}
+              onAddDefaultOpen={onAddDefaultOpen}
+              onAddClosing={onAddClosing}
+              onAddSubQuestion={onAddSubQuestion}
+              onAddOpen={onAddOpen}
+            />
           )}
 
           <FallbackControl node={node} nodeOptions={nodeOptions} onChange={(f) => onUpdate(setTextInputFallback(node, f))} />
@@ -123,8 +121,112 @@ export function TextInputCard({ node, nodes, hasIssue, isCollapsed, onToggle, on
             node={node}
             categories={categories}
             onAssignment={(a) => onUpdate(setTextInputAssignment(node, a))}
-            onOverride={(catId, d) => onUpdate(setTextInputOverride(node, catId, d))}
+            onSetOverrides={(map) => onUpdate({ ...node, assignmentOverrides: map && Object.keys(map).length ? map : undefined })}
           />
+        </div>
+      )}
+    </div>
+  )
+}
+
+function DestinationSection({ node, categories, nodeOptions, nodes, onUpdate, onAddDefaultClosing, onAddDefaultSubQuestion, onAddDefaultOpen, onAddClosing, onAddSubQuestion, onAddOpen }: {
+  node: TextInputNode
+  categories: { id: string; label: string }[]
+  nodeOptions: [id: string, node: FlowNode][]
+  nodes: Record<string, FlowNode>
+  onUpdate: (patch: FlowNode) => void
+  onAddDefaultClosing: () => void
+  onAddDefaultSubQuestion: () => void
+  onAddDefaultOpen: () => void
+  onAddClosing: (catId: string) => void
+  onAddSubQuestion: (catId: string) => void
+  onAddOpen: (catId: string) => void
+}) {
+  const [perCategory, setPerCategory] = useState(Object.keys(node.transitions).length > 0)
+  const defaultTarget = node.defaultTransition ?? ''
+  const defaultNode = defaultTarget ? nodes[defaultTarget] : undefined
+  const selectedCats = Object.keys(node.transitions)
+
+  function setSelectedCats(ids: string[]) {
+    // reconstruye transitions conservando destinos ya asignados a las que se quedan
+    const next: Record<string, string> = {}
+    for (const id of ids) next[id] = node.transitions[id] ?? ''
+    onUpdate({ ...node, transitions: next })
+  }
+
+  return (
+    <div className="space-y-2">
+      <Label>Destino (cualquier categoría detectada)</Label>
+      <p className="text-xs text-text-muted">Define un destino general. Por defecto, cualquier categoría detectada va aquí (no tienes que configurar las 32).</p>
+      <div className="flex items-center gap-2">
+        <select
+          value={defaultTarget}
+          onChange={(e) => onUpdate(setTextInputDefaultTransition(node, e.target.value))}
+          className="h-8 flex-1 rounded-md border border-surface-border bg-surface-card px-2 text-sm text-text-base"
+        >
+          <option value="">— sin destino —</option>
+          {nodeOptions.map(([id, n]) => (
+            <option key={id} value={id}>{nodeLabel(n, id)}</option>
+          ))}
+        </select>
+        {defaultNode && (
+          <Badge variant="outline" className="border-surface-border text-text-muted">
+            {defaultNode.type === 'text_message' ? 'cierre' : defaultNode.type === 'text_input' ? 'abierta' : 'pregunta'}
+          </Badge>
+        )}
+      </div>
+      {!defaultTarget && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button variant="outline" size="xs" type="button" onClick={onAddDefaultSubQuestion} className="gap-1">
+            <MessagesSquare className="size-3" /> Sub-pregunta
+          </Button>
+          <Button variant="outline" size="xs" type="button" onClick={onAddDefaultOpen} className="gap-1">
+            <Sparkles className="size-3" /> Pregunta abierta
+          </Button>
+          <Button variant="outline" size="xs" type="button" onClick={onAddDefaultClosing} className="gap-1">
+            <MessageSquare className="size-3" /> Cierre
+          </Button>
+        </div>
+      )}
+
+      <label className="flex items-center gap-2 pt-2 text-xs text-text-muted cursor-pointer">
+        <input
+          type="checkbox"
+          checked={perCategory}
+          onChange={(e) => setPerCategory(e.target.checked)}
+          className="accent-[var(--color-brand-primary)]"
+        />
+        Comportamiento distinto por categoría (excepciones)
+      </label>
+
+      {perCategory && (
+        <div className="space-y-2">
+          <CategoryPicker
+            options={categories}
+            selected={selectedCats}
+            onChange={setSelectedCats}
+            placeholder="Busca categorías para darles un destino especial…"
+          />
+          {selectedCats.length > 0 && (
+            <div className="space-y-1.5">
+              {selectedCats.map((catId) => {
+                const cat = categories.find((c) => c.id === catId)
+                return (
+                  <CategoryTransitionRow
+                    key={catId}
+                    catLabel={cat?.label ?? catId}
+                    target={node.transitions[catId] ?? ''}
+                    nodeOptions={nodeOptions}
+                    nodes={nodes}
+                    onTarget={(target) => onUpdate(setTextInputTransition(node, catId, target))}
+                    onAddClosing={() => onAddClosing(catId)}
+                    onAddSubQuestion={() => onAddSubQuestion(catId)}
+                    onAddOpen={() => onAddOpen(catId)}
+                  />
+                )
+              })}
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -218,14 +320,14 @@ function FallbackControl({ node, nodeOptions, onChange }: {
   )
 }
 
-function AssignmentBox({ node, categories, onAssignment, onOverride }: {
+function AssignmentBox({ node, categories, onAssignment, onSetOverrides }: {
   node: TextInputNode
   categories: { id: string; label: string }[]
   onAssignment: (a: AssignmentDirective | undefined) => void
-  onOverride: (catId: string, d: AssignmentDirective | undefined) => void
+  onSetOverrides: (map: Record<string, AssignmentDirective> | undefined) => void
 }) {
   const navigate = useNavigate()
-  const [openCats, setOpenCats] = useState<Set<string>>(new Set())
+  const [overrideEnabled, setOverrideEnabled] = useState(false)
   const { data: executives } = useQuery({ queryKey: ['executives'], queryFn: fetchExecutives })
   const activeExecs = executives?.filter((e) => e.isActive) ?? []
   const mode = node.assignment?.mode ?? 'none'
@@ -237,12 +339,20 @@ function AssignmentBox({ node, categories, onAssignment, onOverride }: {
     else onAssignment({ mode: 'pool', selector: { kind: 'coverage', attribute: 'states', value: `{{answers.${node.storeAs || 'respuesta'}}}` }, strategy: 'round_robin' })
   }
 
-  function toggleCat(id: string) {
-    setOpenCats((prev) => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id); else next.add(id)
-      return next
-    })
+  function setOverride(catId: string, d: AssignmentDirective | undefined) {
+    const next = { ...(node.assignmentOverrides ?? {}) }
+    if (d === undefined) delete next[catId]; else next[catId] = d
+    onSetOverrides(Object.keys(next).length ? next : undefined)
+  }
+  function syncOverrides(ids: string[]) {
+    const current = node.assignmentOverrides ?? {}
+    const next: Record<string, AssignmentDirective> = {}
+    for (const id of ids) next[id] = current[id] ?? { mode: 'manual' }
+    onSetOverrides(Object.keys(next).length ? next : undefined)
+  }
+  function clearAllOverrides() {
+    setOverrideEnabled(false)
+    onSetOverrides(undefined)
   }
 
   return (
@@ -308,31 +418,39 @@ function AssignmentBox({ node, categories, onAssignment, onOverride }: {
 
       {categories.length > 0 && node.assignment && (
         <div className="space-y-1.5">
-          <Label>Excepciones por categoría (override)</Label>
-          <p className="text-xs text-text-muted">Para 1-2 categorías con trato distinto al default.</p>
-          <div className="space-y-1">
-            {categories.map((c) => {
-              const open = openCats.has(c.id)
-              const override = node.assignmentOverrides?.[c.id]
-              return (
-                <div key={c.id} className="rounded-md border border-surface-border">
-                  <button
-                    type="button"
-                    onClick={() => toggleCat(c.id)}
-                    className="flex w-full items-center justify-between px-2 py-1.5 text-xs"
-                  >
-                    <span className="text-text-base">{c.label}</span>
-                    <span className="text-text-muted">{override ? override.mode : 'default'} {open ? <ChevronDown className="inline size-3" /> : <ChevronRight className="inline size-3" />}</span>
-                  </button>
-                  {open && (
-                    <div className="px-2 pb-2">
-                      <CategoryOverrideEditor storeAs={node.storeAs} override={override} onChange={(d) => onOverride(c.id, d)} executives={activeExecs} />
-                    </div>
-                  )}
+          <label className="flex items-center gap-2 text-xs text-text-muted cursor-pointer">
+            <input
+              type="checkbox"
+              checked={Object.keys(node.assignmentOverrides ?? {}).length > 0 || overrideEnabled}
+              onChange={(e) => { if (!e.target.checked) { clearAllOverrides() } else { setOverrideEnabled(true) } }}
+              className="accent-[var(--color-brand-primary)]"
+            />
+            Excepciones por categoría (override)
+          </label>
+          {(Object.keys(node.assignmentOverrides ?? {}).length > 0 || overrideEnabled) && (
+            <>
+              <p className="text-xs text-text-muted">Elige las categorías con trato distinto al default.</p>
+              <CategoryPicker
+                options={categories}
+                selected={Object.keys(node.assignmentOverrides ?? {})}
+                onChange={(ids) => syncOverrides(ids)}
+                placeholder="Busca categorías para excepcionar…"
+              />
+              {Object.keys(node.assignmentOverrides ?? {}).length > 0 && (
+                <div className="space-y-1">
+                  {Object.keys(node.assignmentOverrides ?? {}).map((catId) => {
+                    const cat = categories.find((c) => c.id === catId)
+                    return (
+                      <div key={catId} className="rounded-md border border-surface-border p-2">
+                        <p className="text-xs font-medium text-text-base mb-1.5">{cat?.label ?? catId}</p>
+                        <CategoryOverrideEditor storeAs={node.storeAs} override={node.assignmentOverrides![catId]} onChange={(d) => setOverride(catId, d)} executives={activeExecs} />
+                      </div>
+                    )
+                  })}
                 </div>
-              )
-            })}
-          </div>
+              )}
+            </>
+          )}
         </div>
       )}
     </div>

@@ -133,6 +133,9 @@ function validateTextInput(
       issues.push(issue(`${base}.fallback.transition`, 'NODE_REF_NOT_FOUND', `fallback.transition apunta a un nodo inexistente ("${String(fallback.transition)}").`))
     }
   }
+  if (node.defaultTransition !== undefined && node.defaultTransition !== '' && !nodeIds.has(node.defaultTransition)) {
+    issues.push(issue(`${base}.defaultTransition`, 'NODE_REF_NOT_FOUND', `defaultTransition apunta a un nodo inexistente ("${node.defaultTransition}").`))
+  }
   if (node.assignment) {
     if (validateAssignmentDirective(node.assignment).length > 0) {
       issues.push(issue(`${base}.assignment`, 'ASSIGNMENT_INVALID', 'La directiva de asignación es inválida.'))
@@ -151,7 +154,7 @@ function detectCycles(nodes: Record<string, unknown>, entryId: string, issues: V
   const WHITE = 0, GRAY = 1, BLACK = 2
   const color = new Map<string, number>()
   const dfs = (id: string): boolean => {
-    const node = nodes[id] as { type?: string; buttons?: { id: string }[]; transitions?: Record<string, string>; nextNodeId?: string; fallback?: { transition: string } | string } | undefined
+    const node = nodes[id] as { type?: string; buttons?: { id: string }[]; transitions?: Record<string, string>; nextNodeId?: string; fallback?: { transition: string } | string; defaultTransition?: string } | undefined
     if (!node || !isPlainObject(node)) return false
     const c = color.get(id) ?? WHITE
     if (c === GRAY) { issues.push(issue(`flow.nodes.${id}`, 'CYCLE', `Ciclo que incluye "${id}".`)); return true }
@@ -170,6 +173,7 @@ function detectCycles(nodes: Record<string, unknown>, entryId: string, issues: V
         if (t && nodes[t] && dfs(t)) { cycle = true; break }
       }
       if (!cycle && typeof node.fallback === 'object' && node.fallback !== null && nodes[node.fallback.transition] && dfs(node.fallback.transition)) cycle = true
+      if (!cycle && node.defaultTransition && nodes[node.defaultTransition] && dfs(node.defaultTransition)) cycle = true
     }
     color.set(id, BLACK)
     return cycle
