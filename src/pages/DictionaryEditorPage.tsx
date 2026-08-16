@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Loader2, Save } from 'lucide-react'
+import { ArrowLeft, Loader2, Save, Download, Upload, Copy } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   createDictionary,
   fetchDictionary,
   updateDictionary,
+  cloneDictionary,
 } from '@/lib/api/matcher-dictionaries'
 import { validateMatcherDictionary } from '@/lib/matcher/dictionary-validator'
 import type { MatcherCategory } from '@/lib/matcher/types'
@@ -15,6 +16,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { CategoryEditor } from '@/components/dictionaries/CategoryEditor'
+import { LiveTester } from '@/components/dictionaries/LiveTester'
 
 function emptyCategories(): MatcherCategory[] {
   return [{ id: '', label: '', aliases: [] }]
@@ -83,6 +85,43 @@ export function DictionaryEditorPage() {
     onError: () => toast.error('No se pudo actualizar el diccionario'),
   })
 
+  const cloneMut = useMutation({
+    mutationFn: () => cloneDictionary(id!),
+    onSuccess: (clone) => {
+      toast.success('Diccionario clonado')
+      queryClient.invalidateQueries({ queryKey: ['dictionaries'] })
+      navigate(`/dictionaries/${clone.id}/edit`)
+    },
+    onError: () => toast.error('No se pudo clonar el diccionario'),
+  })
+
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
+  function exportJson() {
+    const blob = new Blob([JSON.stringify({ slug, name, categories }, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${slug || 'diccionario'}.json`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  function importJson(file: File) {
+    const reader = new FileReader()
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result)) as { name?: string; slug?: string; categories?: MatcherCategory[] }
+        if (parsed.categories) setCategories(parsed.categories)
+        if (parsed.name) setName(parsed.name)
+        if (parsed.slug) setSlug(parsed.slug)
+        toast.success('Diccionario importado')
+      } catch {
+ toast.error('Archivo JSON inválido') }
+    }
+    reader.readAsText(file)
+  }
+
   function handleSave() {
     if (issues.length > 0) {
       toast.error(issues[0].message)
@@ -133,9 +172,26 @@ export function DictionaryEditorPage() {
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold text-text-base">Categorías</h2>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" type="button" onClick={exportJson} className="gap-1.5">
+              <Download className="size-3.5" /> Exportar
+            </Button>
+            <Button variant="outline" size="sm" type="button" onClick={() => fileInputRef.current?.click()} className="gap-1.5">
+              <Upload className="size-3.5" /> Importar
+            </Button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/json"
+              className="hidden"
+              onChange={(e) => { const f = e.target.files?.[0]; if (f) importJson(f); e.target.value = '' }}
+            />
+          </div>
         </div>
         <CategoryEditor categories={categories} onChange={setCategories} issueCodesByIndex={issueByField} />
       </section>
+
+      <LiveTester categories={categories} />
 
       {!readOnly && (
         <div className="flex items-center justify-end gap-2">
@@ -151,9 +207,14 @@ export function DictionaryEditorPage() {
         </div>
       )}
       {readOnly && (
-        <p className="text-sm text-text-muted">
-          Los diccionarios de sistema no se pueden editar. Clónalo para crear una versión editable.
-        </p>
+        <div className="flex flex-col items-start gap-2">
+          <p className="text-sm text-text-muted">
+            Los diccionarios de sistema no se pueden editar. Clónalo para crear una versión editable.
+          </p>
+          <Button variant="outline" type="button" onClick={() => cloneMut.mutate()} disabled={cloneMut.isPending} className="gap-1.5">
+            <Copy className="size-4" /> Clonar
+          </Button>
+        </div>
       )}
     </div>
   )
