@@ -7,3 +7,15 @@ export type MatcherDictionary = {
   categories: MatcherCategory[]
   isSystem: boolean
 }
+
+export type PoolSelector =
+  | { kind: 'coverage'; attribute: string; value: string }
+  | { kind: 'executive_ids'; ids: string[] }
+  | { kind: 'all_active' }
+
+export type AssignmentStrategy = 'round_robin' | 'least_busy' | 'random'
+
+export type AssignmentDirective =
+  | { mode: 'executive'; executiveId: string }
+  | { mode: 'pool'; selector: PoolSelector; strategy: AssignmentStrategy }
+  | { mode: 'manual' }

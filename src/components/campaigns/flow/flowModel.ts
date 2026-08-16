@@ -1,4 +1,5 @@
-// Modelo de nodos del flujo conversacional (slice: interactive_buttons + text_message).
+// Modelo de nodos del flujo conversacional (interactive_buttons + text_message + text_input).
+import type { AssignmentDirective } from '@/lib/matcher/types'
 
 export type InteractiveButtonsNode = {
   id: string
@@ -16,9 +17,23 @@ export type TextMessageNode = {
   nextNodeId?: string
 }
 
-export type FlowNode = InteractiveButtonsNode | TextMessageNode
+export type TextInputNode = {
+  id: string
+  type: 'text_input'
+  body: string
+  storeAs: string
+  matcher: { dictionaryId: string }
+  transitions: Record<string, string> // categoryId → nodeId
+  fallback?: 'reprompt' | { transition: string }
+  assignment?: AssignmentDirective // default para todas las categorías
+  assignmentOverrides?: Record<string, AssignmentDirective> // categoryId → directiva (excepciones)
+}
+
+export type FlowNode = InteractiveButtonsNode | TextMessageNode | TextInputNode
 
 export type FlowDefinition = { nodes: Record<string, FlowNode>; entryNodeId?: string }
+
+export type { AssignmentDirective } from '@/lib/matcher/types'
 
 /** Máximo de botones por pregunta (límite de WhatsApp). */
 export const MAX_BUTTONS = 3
@@ -46,6 +61,18 @@ export function newInteractiveNode(id: string, body = ''): InteractiveButtonsNod
 
 export function newTextNode(id: string, body = ''): TextMessageNode {
   return { id, type: 'text_message', body }
+}
+
+export function newTextInputNode(id: string, body = ''): TextInputNode {
+  return {
+    id,
+    type: 'text_input',
+    body,
+    storeAs: 'respuesta',
+    matcher: { dictionaryId: '' },
+    transitions: {},
+    fallback: 'reprompt',
+  }
 }
 
 /** Añade un botón (respeta MAX_BUTTONS). Mantiene transitions sincronizadas. */

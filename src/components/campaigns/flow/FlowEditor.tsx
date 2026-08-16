@@ -141,6 +141,17 @@ function FlowTree({ nodeId, nodes, depth, collapsed, onToggle, onUpdate, onRemov
           onUpdate={(patch) => onUpdate(nodeId, patch)}
           onRemove={() => onRemove(nodeId)}
         />
+      ) : node.type === 'text_input' ? (
+        <div className={cn('rounded-lg border bg-surface-card p-3', hasIssue ? 'border-destructive/30 ring-1 ring-destructive/20' : 'border-surface-border')}>
+          <div className="flex items-center justify-between">
+            <Badge variant="outline" className="text-text-muted">Pregunta abierta</Badge>
+            <Button variant="ghost" size="sm" type="button" onClick={() => onRemove(nodeId)} className="text-text-muted hover:text-destructive" aria-label="Eliminar">
+              <Trash2 className="size-3.5" />
+            </Button>
+          </div>
+          <p className="mt-2 text-sm text-text-base">{node.body || '(prompt vacío)'}</p>
+          <p className="mt-1 text-xs text-text-muted">Editor completo de pregunta abierta: Fase 7</p>
+        </div>
       ) : (
         <ClosingCard
           node={node}
