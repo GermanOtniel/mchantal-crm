@@ -10,6 +10,7 @@ import { CampaignFormPage } from '@/pages/CampaignFormPage'
 import { DictionariesPage } from '@/pages/DictionariesPage'
 import { DictionaryEditorPage } from '@/pages/DictionaryEditorPage'
 import { ExecutivesPage } from '@/pages/ExecutivesPage'
+import { LeadsPage } from '@/pages/LeadsPage'
 
 function PrivateRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated } = useAuthStore()
@@ -39,7 +40,7 @@ export default function App() {
       >
         <Route index element={<Navigate to="dashboard" replace />} />
         <Route path="dashboard" element={<><h1>Dashboard</h1></>} />
-        <Route path="leads" element={<><h1>Leads</h1></>} />
+        <Route path="leads" element={<LeadsPage />} />
         <Route path="campaigns" element={<CampaignsListPage />} />
         <Route path="campaigns/new" element={<CampaignFormPage />} />
         <Route path="campaigns/:id/edit" element={<CampaignFormPage />} />
