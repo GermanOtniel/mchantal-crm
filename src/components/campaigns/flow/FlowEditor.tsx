@@ -8,6 +8,7 @@ import {
   MessagesSquare,
   MessageSquare,
   Sparkles,
+  PenLine,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -20,12 +21,19 @@ import {
   addClosingMessage,
   addChildQuestion,
   addTextInputChild,
+  addFreeTextChild,
   addTextInputClosingMessage,
   addTextInputSubQuestion,
   addTextInputOpenForCategory,
   addTextInputDefaultClosingMessage,
   addTextInputDefaultSubQuestion,
   addTextInputDefaultOpen,
+  addTextInputDefaultFreeText,
+  addTextInputFreeTextForCategory,
+  addFreeTextNextClosing,
+  addFreeTextNextSubQuestion,
+  addFreeTextNextOpen,
+  addFreeTextNextFreeText,
   findEntryNodeId,
   newInteractiveNode,
   removeButton,
@@ -39,6 +47,7 @@ import {
 } from './flowModel'
 import { validateFlowDefinition, type ValidationIssue } from './flowValidator'
 import { TextInputCard } from './TextInputCard'
+import { FreeTextCard } from './FreeTextCard'
 
 type Props = {
   value: FlowDefinition
@@ -102,12 +111,19 @@ export function FlowEditor({ value, onChange }: Props) {
         onAddChildQuestion={(parentId, buttonId) => onChange(addChildQuestion(value, parentId, buttonId))}
         onAddClosingMessage={(parentId, buttonId) => onChange(addClosingMessage(value, parentId, buttonId))}
         onAddTextInput={(parentId, buttonId) => onChange(addTextInputChild(value, parentId, buttonId))}
+        onAddFreeText={(parentId, buttonId) => onChange(addFreeTextChild(value, parentId, buttonId))}
+        onAddTextInputFreeTextForCategory={(parentId, catId) => onChange(addTextInputFreeTextForCategory(value, parentId, catId))}
         onAddTextInputClosing={(parentId, catId) => onChange(addTextInputClosingMessage(value, parentId, catId))}
         onAddTextInputSubQuestion={(parentId, catId) => onChange(addTextInputSubQuestion(value, parentId, catId))}
         onAddTextInputOpenForCategory={(parentId, catId) => onChange(addTextInputOpenForCategory(value, parentId, catId))}
         onAddTextInputDefaultClosing={(parentId) => onChange(addTextInputDefaultClosingMessage(value, parentId))}
         onAddTextInputDefaultSubQuestion={(parentId) => onChange(addTextInputDefaultSubQuestion(value, parentId))}
         onAddTextInputDefaultOpen={(parentId) => onChange(addTextInputDefaultOpen(value, parentId))}
+        onAddTextInputDefaultFreeText={(parentId) => onChange(addTextInputDefaultFreeText(value, parentId))}
+        onAddFreeTextNextClosing={(parentId) => onChange(addFreeTextNextClosing(value, parentId))}
+        onAddFreeTextNextSubQuestion={(parentId) => onChange(addFreeTextNextSubQuestion(value, parentId))}
+        onAddFreeTextNextOpen={(parentId) => onChange(addFreeTextNextOpen(value, parentId))}
+        onAddFreeTextNextFreeText={(parentId) => onChange(addFreeTextNextFreeText(value, parentId))}
         issuesByNode={issuesByNode}
       />
       {issues.length > 0 && (
@@ -132,16 +148,23 @@ type TreeProps = {
   onAddChildQuestion: (parentId: string, buttonId: string) => void
   onAddClosingMessage: (parentId: string, buttonId: string) => void
   onAddTextInput: (parentId: string, buttonId: string) => void
+  onAddFreeText: (parentId: string, buttonId: string) => void
   onAddTextInputClosing: (parentId: string, catId: string) => void
   onAddTextInputSubQuestion: (parentId: string, catId: string) => void
   onAddTextInputOpenForCategory: (parentId: string, catId: string) => void
+  onAddTextInputFreeTextForCategory: (parentId: string, catId: string) => void
   onAddTextInputDefaultClosing: (parentId: string) => void
   onAddTextInputDefaultSubQuestion: (parentId: string) => void
   onAddTextInputDefaultOpen: (parentId: string) => void
+  onAddTextInputDefaultFreeText: (parentId: string) => void
+  onAddFreeTextNextClosing: (parentId: string) => void
+  onAddFreeTextNextSubQuestion: (parentId: string) => void
+  onAddFreeTextNextOpen: (parentId: string) => void
+  onAddFreeTextNextFreeText: (parentId: string) => void
   issuesByNode: Map<string, ValidationIssue[]>
 }
 
-function FlowTree({ nodeId, nodes, depth, collapsed, onToggle, onUpdate, onRemove, onAddChildQuestion, onAddClosingMessage, onAddTextInput, onAddTextInputClosing, onAddTextInputSubQuestion, onAddTextInputOpenForCategory, onAddTextInputDefaultClosing, onAddTextInputDefaultSubQuestion, onAddTextInputDefaultOpen, issuesByNode }: TreeProps) {
+function FlowTree({ nodeId, nodes, depth, collapsed, onToggle, onUpdate, onRemove, onAddChildQuestion, onAddClosingMessage, onAddTextInput, onAddFreeText, onAddTextInputClosing, onAddTextInputSubQuestion, onAddTextInputOpenForCategory, onAddTextInputFreeTextForCategory, onAddTextInputDefaultClosing, onAddTextInputDefaultSubQuestion, onAddTextInputDefaultOpen, onAddTextInputDefaultFreeText, onAddFreeTextNextClosing, onAddFreeTextNextSubQuestion, onAddFreeTextNextOpen, onAddFreeTextNextFreeText, issuesByNode }: TreeProps) {
   const node = nodes[nodeId]
   if (!node) return null
   const isCollapsed = collapsed.has(nodeId)
@@ -177,9 +200,25 @@ function FlowTree({ nodeId, nodes, depth, collapsed, onToggle, onUpdate, onRemov
           onAddClosing={(catId) => onAddTextInputClosing(nodeId, catId)}
           onAddSubQuestion={(catId) => onAddTextInputSubQuestion(nodeId, catId)}
           onAddOpen={(catId) => onAddTextInputOpenForCategory(nodeId, catId)}
+          onAddFreeTextForCategory={(catId) => onAddTextInputFreeTextForCategory(nodeId, catId)}
           onAddDefaultClosing={() => onAddTextInputDefaultClosing(nodeId)}
           onAddDefaultSubQuestion={() => onAddTextInputDefaultSubQuestion(nodeId)}
           onAddDefaultOpen={() => onAddTextInputDefaultOpen(nodeId)}
+          onAddDefaultFreeText={() => onAddTextInputDefaultFreeText(nodeId)}
+        />
+      ) : node.type === 'free_text' ? (
+        <FreeTextCard
+          node={node}
+          nodes={nodes}
+          hasIssue={hasIssue}
+          isCollapsed={isCollapsed}
+          onToggle={() => onToggle(nodeId)}
+          onUpdate={(patch) => onUpdate(nodeId, patch)}
+          onRemove={() => onRemove(nodeId)}
+          onAddClosing={() => onAddFreeTextNextClosing(nodeId)}
+          onAddSubQuestion={() => onAddFreeTextNextSubQuestion(nodeId)}
+          onAddOpen={() => onAddFreeTextNextOpen(nodeId)}
+          onAddFreeText={() => onAddFreeTextNextFreeText(nodeId)}
         />
       ) : (
         <ClosingCard
@@ -216,6 +255,13 @@ function FlowTree({ nodeId, nodes, depth, collapsed, onToggle, onUpdate, onRemov
                   onAddTextInputDefaultClosing={onAddTextInputDefaultClosing}
                   onAddTextInputDefaultSubQuestion={onAddTextInputDefaultSubQuestion}
                   onAddTextInputDefaultOpen={onAddTextInputDefaultOpen}
+                  onAddFreeText={onAddFreeText}
+                  onAddTextInputFreeTextForCategory={onAddTextInputFreeTextForCategory}
+                  onAddTextInputDefaultFreeText={onAddTextInputDefaultFreeText}
+                  onAddFreeTextNextClosing={onAddFreeTextNextClosing}
+                  onAddFreeTextNextSubQuestion={onAddFreeTextNextSubQuestion}
+                  onAddFreeTextNextOpen={onAddFreeTextNextOpen}
+                  onAddFreeTextNextFreeText={onAddFreeTextNextFreeText}
                   issuesByNode={issuesByNode}
                 />
               ) : (
@@ -225,6 +271,9 @@ function FlowTree({ nodeId, nodes, depth, collapsed, onToggle, onUpdate, onRemov
                   </Button>
                   <Button variant="outline" size="sm" type="button" onClick={() => onAddTextInput(nodeId, btn.id)} className="gap-1.5">
                     <Sparkles className="size-3.5" /> Pregunta abierta
+                  </Button>
+                  <Button variant="outline" size="sm" type="button" onClick={() => onAddFreeText(nodeId, btn.id)} className="gap-1.5">
+                    <PenLine className="size-3.5" /> Captura libre
                   </Button>
                   <Button variant="outline" size="sm" type="button" onClick={() => onAddClosingMessage(nodeId, btn.id)} className="gap-1.5">
                     <MessageSquare className="size-3.5" /> Mensaje de cierre
@@ -283,6 +332,13 @@ function FlowTree({ nodeId, nodes, depth, collapsed, onToggle, onUpdate, onRemov
               onAddTextInputDefaultClosing={onAddTextInputDefaultClosing}
               onAddTextInputDefaultSubQuestion={onAddTextInputDefaultSubQuestion}
               onAddTextInputDefaultOpen={onAddTextInputDefaultOpen}
+              onAddFreeText={onAddFreeText}
+              onAddTextInputFreeTextForCategory={onAddTextInputFreeTextForCategory}
+              onAddTextInputDefaultFreeText={onAddTextInputDefaultFreeText}
+              onAddFreeTextNextClosing={onAddFreeTextNextClosing}
+              onAddFreeTextNextSubQuestion={onAddFreeTextNextSubQuestion}
+              onAddFreeTextNextOpen={onAddFreeTextNextOpen}
+              onAddFreeTextNextFreeText={onAddFreeTextNextFreeText}
               issuesByNode={issuesByNode}
             />
           </div>
@@ -307,6 +363,42 @@ function FlowTree({ nodeId, nodes, depth, collapsed, onToggle, onUpdate, onRemov
           onAddTextInputDefaultClosing={onAddTextInputDefaultClosing}
           onAddTextInputDefaultSubQuestion={onAddTextInputDefaultSubQuestion}
           onAddTextInputDefaultOpen={onAddTextInputDefaultOpen}
+          onAddFreeText={onAddFreeText}
+          onAddTextInputFreeTextForCategory={onAddTextInputFreeTextForCategory}
+          onAddTextInputDefaultFreeText={onAddTextInputDefaultFreeText}
+          onAddFreeTextNextClosing={onAddFreeTextNextClosing}
+          onAddFreeTextNextSubQuestion={onAddFreeTextNextSubQuestion}
+          onAddFreeTextNextOpen={onAddFreeTextNextOpen}
+          onAddFreeTextNextFreeText={onAddFreeTextNextFreeText}
+          issuesByNode={issuesByNode}
+        />
+      )}
+
+      {node.type === 'free_text' && node.nextNodeId && nodes[node.nextNodeId] && (
+        <FlowTree
+          nodeId={node.nextNodeId}
+          nodes={nodes}
+          depth={depth + 1}
+          collapsed={collapsed}
+          onToggle={onToggle}
+          onUpdate={onUpdate}
+          onRemove={onRemove}
+          onAddChildQuestion={onAddChildQuestion}
+          onAddClosingMessage={onAddClosingMessage}
+          onAddTextInput={onAddTextInput}
+          onAddFreeText={onAddFreeText}
+          onAddTextInputClosing={onAddTextInputClosing}
+          onAddTextInputSubQuestion={onAddTextInputSubQuestion}
+          onAddTextInputOpenForCategory={onAddTextInputOpenForCategory}
+          onAddTextInputFreeTextForCategory={onAddTextInputFreeTextForCategory}
+          onAddTextInputDefaultClosing={onAddTextInputDefaultClosing}
+          onAddTextInputDefaultSubQuestion={onAddTextInputDefaultSubQuestion}
+          onAddTextInputDefaultOpen={onAddTextInputDefaultOpen}
+          onAddTextInputDefaultFreeText={onAddTextInputDefaultFreeText}
+          onAddFreeTextNextClosing={onAddFreeTextNextClosing}
+          onAddFreeTextNextSubQuestion={onAddFreeTextNextSubQuestion}
+          onAddFreeTextNextOpen={onAddFreeTextNextOpen}
+          onAddFreeTextNextFreeText={onAddFreeTextNextFreeText}
           issuesByNode={issuesByNode}
         />
       )}

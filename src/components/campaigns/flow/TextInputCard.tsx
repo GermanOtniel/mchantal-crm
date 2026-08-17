@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronRight, ChevronDown, Trash2, Sparkles, MessagesSquare, MessageSquare } from 'lucide-react'
+import { ChevronRight, ChevronDown, Trash2, Sparkles, MessagesSquare, MessageSquare, PenLine } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -35,12 +35,14 @@ type Props = {
   onAddClosing: (catId: string) => void
   onAddSubQuestion: (catId: string) => void
   onAddOpen: (catId: string) => void
+  onAddFreeTextForCategory: (catId: string) => void
   onAddDefaultClosing: () => void
   onAddDefaultSubQuestion: () => void
   onAddDefaultOpen: () => void
+  onAddDefaultFreeText: () => void
 }
 
-export function TextInputCard({ node, nodes, hasIssue, isCollapsed, onToggle, onUpdate, onRemove, onAddClosing, onAddSubQuestion, onAddOpen, onAddDefaultClosing, onAddDefaultSubQuestion, onAddDefaultOpen }: Props) {
+export function TextInputCard({ node, nodes, hasIssue, isCollapsed, onToggle, onUpdate, onRemove, onAddClosing, onAddSubQuestion, onAddOpen, onAddFreeTextForCategory, onAddDefaultClosing, onAddDefaultSubQuestion, onAddDefaultOpen, onAddDefaultFreeText }: Props) {
   const { data: dictionaries } = useQuery({ queryKey: ['dictionaries'], queryFn: fetchDictionaries })
   const dict = dictionaries?.find((d) => d.id === node.matcher.dictionaryId)
   const categories = dict?.categories ?? []
@@ -109,9 +111,11 @@ export function TextInputCard({ node, nodes, hasIssue, isCollapsed, onToggle, on
               onAddDefaultClosing={onAddDefaultClosing}
               onAddDefaultSubQuestion={onAddDefaultSubQuestion}
               onAddDefaultOpen={onAddDefaultOpen}
+              onAddDefaultFreeText={onAddDefaultFreeText}
               onAddClosing={onAddClosing}
               onAddSubQuestion={onAddSubQuestion}
               onAddOpen={onAddOpen}
+              onAddFreeTextForCategory={onAddFreeTextForCategory}
             />
           )}
 
@@ -129,7 +133,7 @@ export function TextInputCard({ node, nodes, hasIssue, isCollapsed, onToggle, on
   )
 }
 
-function DestinationSection({ node, categories, nodeOptions, nodes, onUpdate, onAddDefaultClosing, onAddDefaultSubQuestion, onAddDefaultOpen, onAddClosing, onAddSubQuestion, onAddOpen }: {
+function DestinationSection({ node, categories, nodeOptions, nodes, onUpdate, onAddDefaultClosing, onAddDefaultSubQuestion, onAddDefaultOpen, onAddDefaultFreeText, onAddClosing, onAddSubQuestion, onAddOpen, onAddFreeTextForCategory }: {
   node: TextInputNode
   categories: { id: string; label: string }[]
   nodeOptions: [id: string, node: FlowNode][]
@@ -138,9 +142,11 @@ function DestinationSection({ node, categories, nodeOptions, nodes, onUpdate, on
   onAddDefaultClosing: () => void
   onAddDefaultSubQuestion: () => void
   onAddDefaultOpen: () => void
+  onAddDefaultFreeText: () => void
   onAddClosing: (catId: string) => void
   onAddSubQuestion: (catId: string) => void
   onAddOpen: (catId: string) => void
+  onAddFreeTextForCategory: (catId: string) => void
 }) {
   const [perCategory, setPerCategory] = useState(Object.keys(node.transitions).length > 0)
   const defaultTarget = node.defaultTransition ?? ''
@@ -183,6 +189,9 @@ function DestinationSection({ node, categories, nodeOptions, nodes, onUpdate, on
           <Button variant="outline" size="xs" type="button" onClick={onAddDefaultOpen} className="gap-1">
             <Sparkles className="size-3" /> Pregunta abierta
           </Button>
+          <Button variant="outline" size="xs" type="button" onClick={onAddDefaultFreeText} className="gap-1">
+            <PenLine className="size-3" /> Captura libre
+          </Button>
           <Button variant="outline" size="xs" type="button" onClick={onAddDefaultClosing} className="gap-1">
             <MessageSquare className="size-3" /> Cierre
           </Button>
@@ -222,6 +231,7 @@ function DestinationSection({ node, categories, nodeOptions, nodes, onUpdate, on
                     onAddClosing={() => onAddClosing(catId)}
                     onAddSubQuestion={() => onAddSubQuestion(catId)}
                     onAddOpen={() => onAddOpen(catId)}
+                    onAddFreeText={() => onAddFreeTextForCategory(catId)}
                   />
                 )
               })}
@@ -233,7 +243,7 @@ function DestinationSection({ node, categories, nodeOptions, nodes, onUpdate, on
   )
 }
 
-function CategoryTransitionRow({ catLabel, target, nodeOptions, nodes, onTarget, onAddClosing, onAddSubQuestion, onAddOpen }: {
+function CategoryTransitionRow({ catLabel, target, nodeOptions, nodes, onTarget, onAddClosing, onAddSubQuestion, onAddOpen, onAddFreeText }: {
   catLabel: string
   target: string
   nodeOptions: [id: string, node: FlowNode][]
@@ -242,6 +252,7 @@ function CategoryTransitionRow({ catLabel, target, nodeOptions, nodes, onTarget,
   onAddClosing: () => void
   onAddSubQuestion: () => void
   onAddOpen: () => void
+  onAddFreeText: () => void
 }) {
   const targetNode = target ? nodes[target] : undefined
   return (
@@ -271,6 +282,9 @@ function CategoryTransitionRow({ catLabel, target, nodeOptions, nodes, onTarget,
           </Button>
           <Button variant="outline" size="xs" type="button" onClick={onAddOpen} className="gap-1">
             <Sparkles className="size-3" /> Pregunta abierta
+          </Button>
+          <Button variant="outline" size="xs" type="button" onClick={onAddFreeText} className="gap-1">
+            <PenLine className="size-3" /> Captura libre
           </Button>
           <Button variant="outline" size="xs" type="button" onClick={onAddClosing} className="gap-1">
             <MessageSquare className="size-3" /> Cierre

@@ -4,6 +4,7 @@ import type {
   InteractiveButtonsNode,
   TextMessageNode,
   TextInputNode,
+  FreeTextNode,
 } from './flowModel'
 
 export type { FlowDefinition, FlowNode, InteractiveButtonsNode, TextMessageNode, TextInputNode } from './flowModel'
@@ -81,6 +82,8 @@ export function validateFlowDefinition(flow: unknown): ValidationIssue[] {
       }
     } else if (node.type === 'text_input') {
       validateTextInput(base, node as unknown as TextInputNode, nodeIds, issues)
+    } else if (node.type === 'free_text') {
+      validateFreeText(base, node as unknown as FreeTextNode, nodeIds, issues)
     }
   }
 
@@ -150,6 +153,24 @@ function validateTextInput(
   }
 }
 
+function validateFreeText(
+  base: string,
+  node: FreeTextNode,
+  nodeIds: Set<string>,
+  issues: ValidationIssue[]
+): void {
+  if (typeof node.body !== 'string' || node.body.trim() === '') {
+    issues.push(issue(`${base}.body`, 'FREE_TEXT_BODY_EMPTY', 'El prompt de free_text no puede estar vacío.'))
+  }
+  if (typeof node.storeAs !== 'string' || node.storeAs.trim() === '') {
+    issues.push(issue(`${base}.storeAs`, 'FREE_TEXT_STOREAS_EMPTY', 'storeAs no puede estar vacío.'))
+  }
+  const next = node.nextNodeId
+  if (next !== undefined && next !== '' && !nodeIds.has(next)) {
+    issues.push(issue(`${base}.nextNodeId`, 'NODE_REF_NOT_FOUND', `nextNodeId apunta a un nodo inexistente ("${next}").`))
+  }
+}
+
 function detectCycles(nodes: Record<string, unknown>, entryId: string, issues: ValidationIssue[]): void {
   const WHITE = 0, GRAY = 1, BLACK = 2
   const color = new Map<string, number>()
@@ -167,6 +188,8 @@ function detectCycles(nodes: Record<string, unknown>, entryId: string, issues: V
         if (t && nodes[t] && dfs(t)) { cycle = true; break }
       }
     } else if (node.type === 'text_message') {
+      if (node.nextNodeId && nodes[node.nextNodeId] && dfs(node.nextNodeId)) cycle = true
+    } else if (node.type === 'free_text') {
       if (node.nextNodeId && nodes[node.nextNodeId] && dfs(node.nextNodeId)) cycle = true
     } else if (node.type === 'text_input') {
       for (const t of Object.values(node.transitions ?? {})) {

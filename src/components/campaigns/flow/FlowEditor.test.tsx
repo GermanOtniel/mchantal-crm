@@ -128,4 +128,30 @@ describe('FlowEditor — text_input', () => {
     fireEvent.click(checkbox)
     expect(await screen.findByPlaceholderText('Busca categorías para darles un destino especial…')).toBeInTheDocument()
   })
+
+  it('free_text: muestra prompt, storeAs y selector Continuar a', async () => {
+    renderWithProviders({
+      nodes: {
+        welcome: { id: 'welcome', type: 'interactive_buttons', body: '¿?', buttons: [{ id: 'cotizar', title: 'Cotizar' }], transitions: { cotizar: 'capture' }, onFreeText: 'reprompt' as const },
+        capture: { id: 'capture', type: 'free_text', body: '¿Cómo te llamas?', storeAs: 'nombre', nextNodeId: 'closing' },
+        closing: { id: 'closing', type: 'text_message', body: 'Gracias {{answers.nombre}}' },
+      },
+    } as unknown as FlowDefinition)
+    await screen.findByDisplayValue('¿Cómo te llamas?')
+    expect(screen.getByText('Continuar a')).toBeInTheDocument()
+    expect(screen.getByDisplayValue('nombre')).toBeInTheDocument()
+  })
+
+  it('free_text: al pulsar "Captura libre" en un botón sin destino crea un nodo free_text', async () => {
+    let next: FlowDefinition | undefined
+    renderWithProviders(
+      { nodes: { welcome: { id: 'welcome', type: 'interactive_buttons', body: '¿?', buttons: [{ id: 'b1', title: 'Ir' }], transitions: { b1: '' }, onFreeText: 'reprompt' as const } } } as unknown as FlowDefinition,
+      (n) => (next = n),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Captura libre' }))
+    const parent = (next as FlowDefinition).nodes.welcome as { transitions: Record<string, string> }
+    const targetId = parent.transitions.b1
+    expect(targetId).not.toBe('')
+    expect((next as FlowDefinition).nodes[targetId].type).toBe('free_text')
+  })
 })

@@ -30,7 +30,15 @@ export type TextInputNode = {
   assignmentOverrides?: Record<string, AssignmentDirective> // categoryId → directiva (excepciones)
 }
 
-export type FlowNode = InteractiveButtonsNode | TextMessageNode | TextInputNode
+export type FreeTextNode = {
+  id: string
+  type: 'free_text'
+  body: string
+  storeAs: string
+  nextNodeId?: string
+}
+
+export type FlowNode = InteractiveButtonsNode | TextMessageNode | TextInputNode | FreeTextNode
 
 export type FlowDefinition = { nodes: Record<string, FlowNode>; entryNodeId?: string }
 
@@ -74,6 +82,22 @@ export function newTextInputNode(id: string, body = ''): TextInputNode {
     transitions: {},
     fallback: 'reprompt',
   }
+}
+
+export function newFreeTextNode(id: string, body = ''): FreeTextNode {
+  return { id, type: 'free_text', body, storeAs: 'respuesta' }
+}
+
+export function setFreeTextBody<T extends FreeTextNode>(node: T, body: string): T {
+  return { ...node, body }
+}
+
+export function setFreeTextStoreAs<T extends FreeTextNode>(node: T, storeAs: string): T {
+  return { ...node, storeAs }
+}
+
+export function setFreeTextNext<T extends FreeTextNode>(node: T, nextNodeId: string): T {
+  return { ...node, nextNodeId: nextNodeId || undefined }
 }
 
 /** Añade un botón (respeta MAX_BUTTONS). Mantiene transitions sincronizadas. */
@@ -187,6 +211,8 @@ export function removeNode(def: FlowDefinition, id: string): FlowDefinition {
       }
       next[key] = { ...node, transitions }
     } else if (node.type === 'text_message' && node.nextNodeId === id) {
+      next[key] = { ...node, nextNodeId: undefined }
+    } else if (node.type === 'free_text' && node.nextNodeId === id) {
       next[key] = { ...node, nextNodeId: undefined }
     } else if (node.type === 'text_input') {
       const transitions: Record<string, string> = {}
@@ -346,4 +372,79 @@ export function addTextInputChild(
     next[parentId] = setTransition(parent, buttonId, id)
   }
   return { nodes: next }
+}
+
+/** Crea una captura libre (free_text) como hija de un botón. */
+export function addFreeTextChild(
+  def: FlowDefinition,
+  parentId: string,
+  buttonId: string
+): FlowDefinition {
+  const nodes = def.nodes
+  const id = generateId(nodes, 'capture')
+  const child = newFreeTextNode(id, '¿Qué más quieres contarnos?')
+  const parent = nodes[parentId]
+  const next: Record<string, FlowNode> = { ...nodes, [id]: child }
+  if (parent && parent.type === 'interactive_buttons') {
+    next[parentId] = setTransition(parent, buttonId, id)
+  }
+  return { nodes: next }
+}
+
+/** Crea una captura libre (free_text) como destino general de un text_input. */
+export function addTextInputDefaultFreeText(def: FlowDefinition, parentId: string): FlowDefinition {
+  const nodes = def.nodes
+  const id = generateId(nodes, 'capture')
+  const child = newFreeTextNode(id, '¿Qué más quieres contarnos?')
+  const parent = nodes[parentId]
+  const next: Record<string, FlowNode> = { ...nodes, [id]: child }
+  if (parent && parent.type === 'text_input') {
+    next[parentId] = setTextInputDefaultTransition(parent, id)
+  }
+  return { nodes: next }
+}
+
+/** Crea una captura libre (free_text) como destino de una categoría de un text_input. */
+export function addTextInputFreeTextForCategory(def: FlowDefinition, parentId: string, catId: string): FlowDefinition {
+  const nodes = def.nodes
+  const id = generateId(nodes, 'capture')
+  const child = newFreeTextNode(id, '¿Qué más quieres contarnos?')
+  const parent = nodes[parentId]
+  const next: Record<string, FlowNode> = { ...nodes, [id]: child }
+  if (parent && parent.type === 'text_input') {
+    next[parentId] = setTextInputTransition(parent, catId, id)
+  }
+  return { nodes: next }
+}
+
+// ── Hijos de un free_text (vía nextNodeId) ──
+
+function linkFreeTextNext(def: FlowDefinition, parentId: string, child: FlowNode): FlowDefinition {
+  const id = child.id
+  const parent = def.nodes[parentId]
+  const next: Record<string, FlowNode> = { ...def.nodes, [id]: child }
+  if (parent && parent.type === 'free_text') {
+    next[parentId] = setFreeTextNext(parent, id)
+  }
+  return { nodes: next }
+}
+
+export function addFreeTextNextClosing(def: FlowDefinition, parentId: string): FlowDefinition {
+  const id = generateId(def.nodes, 'closing')
+  return linkFreeTextNext(def, parentId, newTextNode(id, '¡Gracias! Te contactaremos.'))
+}
+
+export function addFreeTextNextSubQuestion(def: FlowDefinition, parentId: string): FlowDefinition {
+  const id = generateId(def.nodes, 'q')
+  return linkFreeTextNext(def, parentId, newInteractiveNode(id, 'Nueva pregunta'))
+}
+
+export function addFreeTextNextOpen(def: FlowDefinition, parentId: string): FlowDefinition {
+  const id = generateId(def.nodes, 'ask')
+  return linkFreeTextNext(def, parentId, newTextInputNode(id, '¿Qué necesitas?'))
+}
+
+export function addFreeTextNextFreeText(def: FlowDefinition, parentId: string): FlowDefinition {
+  const id = generateId(def.nodes, 'capture')
+  return linkFreeTextNext(def, parentId, newFreeTextNode(id, '¿Qué más quieres contarnos?'))
 }
