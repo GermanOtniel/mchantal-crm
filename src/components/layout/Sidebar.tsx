@@ -110,7 +110,7 @@ export function Sidebar() {
             </div>
             <div className="flex-1 overflow-hidden">
               <p className="text-xs font-medium text-white truncate">{user.name}</p>
-              <p className="text-[11px] text-white/40 truncate capitalize">{user.role}</p>
+              <p className="text-[11px] text-white/40 truncate capitalize">{user.roles?.[0]?.name ?? 'Usuario'}</p>
             </div>
           </div>
         )}

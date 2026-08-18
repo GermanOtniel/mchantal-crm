@@ -9,7 +9,7 @@ import { PasswordInput } from '@/components/ui/password-input'
 import { Label } from '@/components/ui/label'
 import { loginSchema, type LoginFormValues } from '@/lib/schemas/auth'
 import { getApiErrorMessage, login as loginUser } from '@/lib/api/auth'
-import { useAuthStore } from '@/store/authStore'
+import { useAuthStore, authUserToSessionUser } from '@/store/authStore'
 import { cn } from '@/lib/utils'
 import { ForgotPasswordDialog } from '@/components/auth/ForgotPasswordDialog'
 
@@ -36,13 +36,9 @@ export function LoginForm() {
       })
 
       setSession(
-        {
-          id: result.user.id,
-          name: result.user.fullName,
-          email: result.user.email,
-          role: 'user',
-        },
+        authUserToSessionUser(result.user),
         result.accessToken,
+        result.refreshToken,
       )
       toast.success('Sesión iniciada')
       navigate('/')

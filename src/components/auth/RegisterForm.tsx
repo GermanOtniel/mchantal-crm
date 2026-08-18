@@ -8,7 +8,7 @@ import { PasswordInput } from '@/components/ui/password-input'
 import { Label } from '@/components/ui/label'
 import { registerSchema, type RegisterFormValues } from '@/lib/schemas/auth'
 import { getApiErrorMessage, register as registerUser } from '@/lib/api/auth'
-import { useAuthStore } from '@/store/authStore'
+import { useAuthStore, authUserToSessionUser } from '@/store/authStore'
 import { cn } from '@/lib/utils'
 
 export function RegisterForm() {
@@ -43,13 +43,9 @@ export function RegisterForm() {
       })
 
       setSession(
-        {
-          id: result.user.id,
-          name: result.user.fullName,
-          email: result.user.email,
-          role: 'user',
-        },
+        authUserToSessionUser(result.user),
         result.accessToken,
+        result.refreshToken,
       )
       toast.success('Cuenta creada')
       navigate('/')
