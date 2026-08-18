@@ -1,14 +1,50 @@
+import { useEffect, useState } from 'react'
 import { Outlet } from 'react-router-dom'
 import { Toaster } from 'sonner'
 import { Sidebar } from './Sidebar'
 import { useUIStore } from '@/store/uiStore'
+import { useAuthStore } from '@/store/authStore'
+import { fetchMe } from '@/lib/api/auth'
+import { authUserToSessionUser } from '@/store/authStore'
 import { cn } from '@/lib/utils'
+import { Loader2 } from 'lucide-react'
 
 export function AppLayout() {
   const { sidebarCollapsed } = useUIStore()
+  const token = useAuthStore((s) => s.token)
+  const [bootstrapped, setBootstrapped] = useState(!token)
+
+  // Al montar: si hay token, refresca la sesión desde /me para sincronizar
+  // roles/permisos (cambios hechos vía CLI o admin UI) sin forzar relogin.
+  useEffect(() => {
+    if (!token) return
+    let cancelled = false
+    fetchMe()
+      .then((me) => {
+        if (cancelled) return
+        useAuthStore.getState().updateUser(authUserToSessionUser(me))
+      })
+      .catch(() => {
+        // token inválido + refresh fallido → el interceptor de axios redirige a /login
+      })
+      .finally(() => {
+        if (!cancelled) setBootstrapped(true)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [token])
+
+  if (!bootstrapped) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-surface-bg">
+        <Loader2 className="size-5 animate-spin text-text-muted" />
+      </div>
+    )
+  }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[#fbfafa]">
+    <div className="flex h-screen overflow-hidden bg-surface-bg">
       <Sidebar />
 
       <main

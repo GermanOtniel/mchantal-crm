@@ -15,13 +15,25 @@ export interface UserPublic {
   fullName: string
 }
 
+export interface RoleSummary {
+  id: string
+  name: string
+  slug: string
+}
+
+export interface AuthUser extends UserPublic {
+  roles: RoleSummary[]
+  permissions: string[]
+}
+
 export interface AuthTokensResponse {
   accessToken: string
   refreshToken: string
 }
 
-export type RegisterResult = { user: UserPublic } & AuthTokensResponse
-export type LoginResult = { user: UserPublic } & AuthTokensResponse
+export type RegisterResult = { user: AuthUser } & AuthTokensResponse
+export type LoginResult = { user: AuthUser } & AuthTokensResponse
+export type MeResult = { user: AuthUser }
 
 export interface LoginPayload {
   email: string
@@ -74,6 +86,11 @@ export async function register(payload: RegisterPayload): Promise<RegisterResult
   return data
 }
 
+export async function fetchMe(): Promise<AuthUser> {
+  const { data } = await api.get<MeResult>('/v1/auth/me')
+  return data.user
+}
+
 export async function requestPasswordReset(
   payload: RequestPasswordResetPayload,
 ): Promise<MessageResponse> {
@@ -88,4 +105,12 @@ export async function resetPassword(
   payload: ResetPasswordPayload,
 ): Promise<void> {
   await api.post('/v1/auth/reset-password', payload)
+}
+
+export async function revokeRefreshToken(refreshToken: string): Promise<void> {
+  try {
+    await api.post('/v1/auth/logout', { refreshToken })
+  } catch {
+    // best-effort: no bloquear logout si el refresh ya expiró/no es válido
+  }
 }

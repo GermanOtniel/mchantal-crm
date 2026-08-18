@@ -1,0 +1,27 @@
+export const SUPER_ADMIN_ROLE_SLUG = 'super-admin'
+
+export const PERMISSIONS = {
+  ROLES_MANAGE: 'roles.manage',
+  USERS_MANAGE: 'users.manage',
+  CAMPAIGNS_MANAGE: 'campaigns.manage',
+  MATCHER_DICTIONARIES_MANAGE: 'matcher_dictionaries.manage',
+  LEADS_READ: 'leads.read',
+} as const
+
+export type PermissionKey = (typeof PERMISSIONS)[keyof typeof PERMISSIONS]
+
+export function hasPermission(
+  permissions: string[] | undefined,
+  key: PermissionKey | PermissionKey[],
+): boolean {
+  if (!permissions?.length) return false
+  const keys = Array.isArray(key) ? key : [key]
+  return keys.some((k) => permissions.includes(k))
+}
+
+export function hasAnyPermission(
+  permissions: string[] | undefined,
+  keys: PermissionKey[],
+): boolean {
+  return hasPermission(permissions, keys)
+}

@@ -1,16 +1,39 @@
-import { ChevronLeft, ChevronRight, LogOut, Megaphone, BookOpen, Users, Inbox } from 'lucide-react'
+import { ChevronLeft, ChevronRight, LogOut, Megaphone, BookOpen, Users, Inbox, ShieldCheck, UserCog } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useUIStore } from '@/store/uiStore'
 import { useAuthStore } from '@/store/authStore'
 import { queryClient } from '@/lib/queryClient'
 import { useNavigate, NavLink } from 'react-router-dom'
+import { usePermission } from '@/hooks/usePermission'
+import { PERMISSIONS } from '@/lib/rbac/permissions'
+
+const itemClass = (isActive: boolean) =>
+  cn(
+    'flex items-center gap-3 w-full px-3 py-2 rounded-lg text-sm transition-colors',
+    isActive
+      ? 'bg-[rgba(249,61,133,0.18)] text-white'
+      : 'text-white/65 hover:text-white hover:bg-white/[0.07]'
+  )
 
 export function Sidebar() {
   const { sidebarCollapsed, toggleSidebar } = useUIStore()
   const { user, clearSession } = useAuthStore()
   const navigate = useNavigate()
 
+  const canCampaigns = usePermission(PERMISSIONS.CAMPAIGNS_MANAGE)
+  const canLeads = usePermission(PERMISSIONS.LEADS_READ)
+  const canDictionaries = usePermission(PERMISSIONS.MATCHER_DICTIONARIES_MANAGE)
+  const canExecutives = usePermission(PERMISSIONS.USERS_MANAGE)
+  const canRoles = usePermission(PERMISSIONS.ROLES_MANAGE)
+  const canUsers = usePermission(PERMISSIONS.USERS_MANAGE)
+  const showSettings = canRoles || canUsers
+
   function handleLogout() {
+    const refresh = localStorage.getItem('mc_refresh')
+    if (refresh) {
+      // best-effort revoke server-side
+      import('@/lib/api/auth').then(({ revokeRefreshToken }) => revokeRefreshToken(refresh))
+    }
     clearSession()
     queryClient.clear()
     navigate('/login')
@@ -41,64 +64,51 @@ export function Sidebar() {
         </button>
       </div>
 
-      {/* Nav — los items se agregarán cuando se definan los módulos */}
       <nav className="flex-1 overflow-y-auto py-4 px-2 space-y-1">
-        <NavLink
-          to="/campaigns"
-          className={({ isActive }) =>
-            cn(
-              'flex items-center gap-3 w-full px-3 py-2 rounded-lg text-sm transition-colors',
-              isActive
-                ? 'bg-[rgba(249,61,133,0.18)] text-white'
-                : 'text-white/65 hover:text-white hover:bg-white/[0.07]'
-            )
-          }
-        >
-          <Megaphone size={16} className="shrink-0" />
-          {!sidebarCollapsed && <span>Campañas</span>}
-        </NavLink>
-        <NavLink
-          to="/leads"
-          className={({ isActive }) =>
-            cn(
-              'flex items-center gap-3 w-full px-3 py-2 rounded-lg text-sm transition-colors',
-              isActive
-                ? 'bg-[rgba(249,61,133,0.18)] text-white'
-                : 'text-white/65 hover:text-white hover:bg-white/[0.07]'
-            )
-          }
-        >
-          <Inbox size={16} className="shrink-0" />
-          {!sidebarCollapsed && <span>Leads</span>}
-        </NavLink>
-        <NavLink
-          to="/dictionaries"
-          className={({ isActive }) =>
-            cn(
-              'flex items-center gap-3 w-full px-3 py-2 rounded-lg text-sm transition-colors',
-              isActive
-                ? 'bg-[rgba(249,61,133,0.18)] text-white'
-                : 'text-white/65 hover:text-white hover:bg-white/[0.07]'
-            )
-          }
-        >
-          <BookOpen size={16} className="shrink-0" />
-          {!sidebarCollapsed && <span>Diccionarios</span>}
-        </NavLink>
-        <NavLink
-          to="/executives"
-          className={({ isActive }) =>
-            cn(
-              'flex items-center gap-3 w-full px-3 py-2 rounded-lg text-sm transition-colors',
-              isActive
-                ? 'bg-[rgba(249,61,133,0.18)] text-white'
-                : 'text-white/65 hover:text-white hover:bg-white/[0.07]'
-            )
-          }
-        >
-          <Users size={16} className="shrink-0" />
-          {!sidebarCollapsed && <span>Ejecutivos</span>}
-        </NavLink>
+        {canCampaigns && (
+          <NavLink to="/campaigns" className={({ isActive }) => itemClass(isActive)}>
+            <Megaphone size={16} className="shrink-0" />
+            {!sidebarCollapsed && <span>Campañas</span>}
+          </NavLink>
+        )}
+        {canLeads && (
+          <NavLink to="/leads" className={({ isActive }) => itemClass(isActive)}>
+            <Inbox size={16} className="shrink-0" />
+            {!sidebarCollapsed && <span>Leads</span>}
+          </NavLink>
+        )}
+        {canDictionaries && (
+          <NavLink to="/dictionaries" className={({ isActive }) => itemClass(isActive)}>
+            <BookOpen size={16} className="shrink-0" />
+            {!sidebarCollapsed && <span>Diccionarios</span>}
+          </NavLink>
+        )}
+        {canExecutives && (
+          <NavLink to="/executives" className={({ isActive }) => itemClass(isActive)}>
+            <Users size={16} className="shrink-0" />
+            {!sidebarCollapsed && <span>Ejecutivos</span>}
+          </NavLink>
+        )}
+
+        {showSettings && (
+          <>
+            <p className={cn('px-3 pt-4 pb-1 text-[10px] uppercase tracking-wider text-white/35', sidebarCollapsed && 'sr-only')}>
+              Settings
+            </p>
+            {canRoles && (
+              <NavLink to="/settings/roles" className={({ isActive }) => itemClass(isActive)}>
+                <ShieldCheck size={16} className="shrink-0" />
+                {!sidebarCollapsed && <span>Roles</span>}
+              </NavLink>
+            )}
+            {canUsers && (
+              <NavLink to="/settings/users" className={({ isActive }) => itemClass(isActive)}>
+                <UserCog size={16} className="shrink-0" />
+                {!sidebarCollapsed && <span>Usuarios</span>}
+              </NavLink>
+            )}
+          </>
+        )}
       </nav>
 
       {/* Footer */}
@@ -110,7 +120,9 @@ export function Sidebar() {
             </div>
             <div className="flex-1 overflow-hidden">
               <p className="text-xs font-medium text-white truncate">{user.name}</p>
-              <p className="text-[11px] text-white/40 truncate capitalize">{user.role}</p>
+              <p className="text-[11px] text-white/40 truncate capitalize">
+                {user.roles?.[0]?.name ?? 'Usuario'}
+              </p>
             </div>
           </div>
         )}
