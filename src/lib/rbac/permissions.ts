@@ -1,16 +1,11 @@
 export const SUPER_ADMIN_ROLE_SLUG = 'super-admin'
 
 export const PERMISSIONS = {
-  WHATSAPP_CONVERSATIONS_READ: 'whatsapp.conversations.read',
-  WHATSAPP_MESSAGES_SEND: 'whatsapp.messages.send',
   ROLES_MANAGE: 'roles.manage',
   USERS_MANAGE: 'users.manage',
   CAMPAIGNS_MANAGE: 'campaigns.manage',
+  MATCHER_DICTIONARIES_MANAGE: 'matcher_dictionaries.manage',
   LEADS_READ: 'leads.read',
-  LEADS_ASSIGNABLE: 'leads.assignable',
-  LEADS_INBOX_ASSIGNED: 'leads.inbox.assigned',
-  LEADS_REASSIGN: 'leads.reassign',
-  ANALYTICS_READ: 'analytics.read',
 } as const
 
 export type PermissionKey = (typeof PERMISSIONS)[keyof typeof PERMISSIONS]

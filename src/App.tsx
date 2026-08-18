@@ -43,7 +43,7 @@ function HomeRedirect() {
   if (hasPermission(permissions, PERMISSIONS.USERS_MANAGE)) {
     return <Navigate to="/settings/users" replace />
   }
-  if (hasPermission(permissions, [PERMISSIONS.LEADS_READ, PERMISSIONS.LEADS_INBOX_ASSIGNED])) {
+  if (hasPermission(permissions, PERMISSIONS.LEADS_READ)) {
     return <Navigate to="/leads" replace />
   }
 
@@ -73,7 +73,7 @@ export default function App() {
         <Route
           path="leads"
           element={
-            <RequirePermission permission={[PERMISSIONS.LEADS_READ, PERMISSIONS.LEADS_INBOX_ASSIGNED]}>
+            <RequirePermission permission={PERMISSIONS.LEADS_READ}>
               <LeadsPage />
             </RequirePermission>
           }
@@ -105,7 +105,7 @@ export default function App() {
         <Route
           path="dictionaries"
           element={
-            <RequirePermission permission={PERMISSIONS.CAMPAIGNS_MANAGE}>
+            <RequirePermission permission={PERMISSIONS.MATCHER_DICTIONARIES_MANAGE}>
               <DictionariesPage />
             </RequirePermission>
           }
@@ -113,7 +113,7 @@ export default function App() {
         <Route
           path="dictionaries/new"
           element={
-            <RequirePermission permission={PERMISSIONS.CAMPAIGNS_MANAGE}>
+            <RequirePermission permission={PERMISSIONS.MATCHER_DICTIONARIES_MANAGE}>
               <DictionaryEditorPage />
             </RequirePermission>
           }
@@ -121,7 +121,7 @@ export default function App() {
         <Route
           path="dictionaries/:id/edit"
           element={
-            <RequirePermission permission={PERMISSIONS.CAMPAIGNS_MANAGE}>
+            <RequirePermission permission={PERMISSIONS.MATCHER_DICTIONARIES_MANAGE}>
               <DictionaryEditorPage />
             </RequirePermission>
           }
