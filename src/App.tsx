@@ -13,6 +13,7 @@ import { DictionariesPage } from '@/pages/DictionariesPage'
 import { DictionaryEditorPage } from '@/pages/DictionaryEditorPage'
 import { ExecutivesPage } from '@/pages/ExecutivesPage'
 import { LeadsPage } from '@/pages/LeadsPage'
+import { LeadAttendPage } from '@/pages/LeadAttendPage'
 import { RolesPage } from '@/pages/RolesPage'
 import { UsersPage } from '@/pages/UsersPage'
 
@@ -75,6 +76,14 @@ export default function App() {
           element={
             <RequirePermission permission={PERMISSIONS.LEADS_READ}>
               <LeadsPage />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="leads/:id/attend"
+          element={
+            <RequirePermission permission={PERMISSIONS.LEADS_READ}>
+              <LeadAttendPage />
             </RequirePermission>
           }
         />
