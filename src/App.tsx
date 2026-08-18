@@ -1,6 +1,8 @@
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { AppLayout } from '@/components/layout/AppLayout'
+import { RequirePermission } from '@/components/auth/PermissionGate'
 import { useAuthStore } from '@/store/authStore'
+import { hasPermission, PERMISSIONS } from '@/lib/rbac/permissions'
 import { LoginPage } from '@/pages/LoginPage'
 import { RegisterPage } from '@/pages/RegisterPage'
 import { ResetPasswordPage } from '@/pages/ResetPasswordPage'
@@ -11,6 +13,8 @@ import { DictionariesPage } from '@/pages/DictionariesPage'
 import { DictionaryEditorPage } from '@/pages/DictionaryEditorPage'
 import { ExecutivesPage } from '@/pages/ExecutivesPage'
 import { LeadsPage } from '@/pages/LeadsPage'
+import { RolesPage } from '@/pages/RolesPage'
+import { UsersPage } from '@/pages/UsersPage'
 
 function PrivateRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated } = useAuthStore()
@@ -27,6 +31,32 @@ function FallbackRoute() {
   return <Navigate to={isAuthenticated ? '/' : '/login'} replace />
 }
 
+function HomeRedirect() {
+  const permissions = useAuthStore((s) => s.user?.permissions ?? [])
+
+  if (hasPermission(permissions, PERMISSIONS.CAMPAIGNS_MANAGE)) {
+    return <Navigate to="/campaigns" replace />
+  }
+  if (hasPermission(permissions, PERMISSIONS.ROLES_MANAGE)) {
+    return <Navigate to="/settings/roles" replace />
+  }
+  if (hasPermission(permissions, PERMISSIONS.USERS_MANAGE)) {
+    return <Navigate to="/settings/users" replace />
+  }
+  if (hasPermission(permissions, [PERMISSIONS.LEADS_READ, PERMISSIONS.LEADS_INBOX_ASSIGNED])) {
+    return <Navigate to="/leads" replace />
+  }
+
+  return (
+    <div className="mx-auto max-w-lg rounded-xl border border-surface-border bg-surface-card p-6 text-center">
+      <h1 className="text-lg font-semibold text-text-base">Sin acceso asignado</h1>
+      <p className="mt-2 text-sm text-text-muted">
+        Tu cuenta no tiene permisos configurados. Contacta a un administrador.
+      </p>
+    </div>
+  )
+}
+
 export default function App() {
   return (
     <Routes>
@@ -38,16 +68,88 @@ export default function App() {
           </PrivateRoute>
         }
       >
-        <Route index element={<Navigate to="dashboard" replace />} />
-        <Route path="dashboard" element={<><h1>Dashboard</h1></>} />
-        <Route path="leads" element={<LeadsPage />} />
-        <Route path="campaigns" element={<CampaignsListPage />} />
-        <Route path="campaigns/new" element={<CampaignFormPage />} />
-        <Route path="campaigns/:id/edit" element={<CampaignFormPage />} />
-        <Route path="dictionaries" element={<DictionariesPage />} />
-        <Route path="dictionaries/new" element={<DictionaryEditorPage />} />
-        <Route path="dictionaries/:id/edit" element={<DictionaryEditorPage />} />
-        <Route path="executives" element={<ExecutivesPage />} />
+        <Route index element={<HomeRedirect />} />
+        <Route path="dashboard" element={<HomeRedirect />} />
+        <Route
+          path="leads"
+          element={
+            <RequirePermission permission={[PERMISSIONS.LEADS_READ, PERMISSIONS.LEADS_INBOX_ASSIGNED]}>
+              <LeadsPage />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="campaigns"
+          element={
+            <RequirePermission permission={PERMISSIONS.CAMPAIGNS_MANAGE}>
+              <CampaignsListPage />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="campaigns/new"
+          element={
+            <RequirePermission permission={PERMISSIONS.CAMPAIGNS_MANAGE}>
+              <CampaignFormPage />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="campaigns/:id/edit"
+          element={
+            <RequirePermission permission={PERMISSIONS.CAMPAIGNS_MANAGE}>
+              <CampaignFormPage />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="dictionaries"
+          element={
+            <RequirePermission permission={PERMISSIONS.CAMPAIGNS_MANAGE}>
+              <DictionariesPage />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="dictionaries/new"
+          element={
+            <RequirePermission permission={PERMISSIONS.CAMPAIGNS_MANAGE}>
+              <DictionaryEditorPage />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="dictionaries/:id/edit"
+          element={
+            <RequirePermission permission={PERMISSIONS.CAMPAIGNS_MANAGE}>
+              <DictionaryEditorPage />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="executives"
+          element={
+            <RequirePermission permission={PERMISSIONS.USERS_MANAGE}>
+              <ExecutivesPage />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="settings/roles"
+          element={
+            <RequirePermission permission={PERMISSIONS.ROLES_MANAGE}>
+              <RolesPage />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="settings/users"
+          element={
+            <RequirePermission permission={PERMISSIONS.USERS_MANAGE}>
+              <UsersPage />
+            </RequirePermission>
+          }
+        />
       </Route>
 
       <Route
