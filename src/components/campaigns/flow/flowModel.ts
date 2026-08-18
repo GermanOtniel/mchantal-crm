@@ -1,4 +1,5 @@
-// Modelo de nodos del flujo conversacional (slice: interactive_buttons + text_message).
+// Modelo de nodos del flujo conversacional (interactive_buttons + text_message + text_input).
+import type { AssignmentDirective } from '@/lib/matcher/types'
 
 export type InteractiveButtonsNode = {
   id: string
@@ -16,9 +17,32 @@ export type TextMessageNode = {
   nextNodeId?: string
 }
 
-export type FlowNode = InteractiveButtonsNode | TextMessageNode
+export type TextInputNode = {
+  id: string
+  type: 'text_input'
+  body: string
+  storeAs: string
+  matcher: { dictionaryId: string }
+  transitions: Record<string, string> // categoryId → nodeId (overrides)
+  defaultTransition?: string // destino general para cualquier categoría detectada
+  fallback?: 'reprompt' | { transition: string }
+  assignment?: AssignmentDirective // default para todas las categorías
+  assignmentOverrides?: Record<string, AssignmentDirective> // categoryId → directiva (excepciones)
+}
+
+export type FreeTextNode = {
+  id: string
+  type: 'free_text'
+  body: string
+  storeAs: string
+  nextNodeId?: string
+}
+
+export type FlowNode = InteractiveButtonsNode | TextMessageNode | TextInputNode | FreeTextNode
 
 export type FlowDefinition = { nodes: Record<string, FlowNode>; entryNodeId?: string }
+
+export type { AssignmentDirective } from '@/lib/matcher/types'
 
 /** Máximo de botones por pregunta (límite de WhatsApp). */
 export const MAX_BUTTONS = 3
@@ -46,6 +70,34 @@ export function newInteractiveNode(id: string, body = ''): InteractiveButtonsNod
 
 export function newTextNode(id: string, body = ''): TextMessageNode {
   return { id, type: 'text_message', body }
+}
+
+export function newTextInputNode(id: string, body = ''): TextInputNode {
+  return {
+    id,
+    type: 'text_input',
+    body,
+    storeAs: 'respuesta',
+    matcher: { dictionaryId: '' },
+    transitions: {},
+    fallback: 'reprompt',
+  }
+}
+
+export function newFreeTextNode(id: string, body = ''): FreeTextNode {
+  return { id, type: 'free_text', body, storeAs: 'respuesta' }
+}
+
+export function setFreeTextBody<T extends FreeTextNode>(node: T, body: string): T {
+  return { ...node, body }
+}
+
+export function setFreeTextStoreAs<T extends FreeTextNode>(node: T, storeAs: string): T {
+  return { ...node, storeAs }
+}
+
+export function setFreeTextNext<T extends FreeTextNode>(node: T, nextNodeId: string): T {
+  return { ...node, nextNodeId: nextNodeId || undefined }
 }
 
 /** Añade un botón (respeta MAX_BUTTONS). Mantiene transitions sincronizadas. */
@@ -160,7 +212,240 @@ export function removeNode(def: FlowDefinition, id: string): FlowDefinition {
       next[key] = { ...node, transitions }
     } else if (node.type === 'text_message' && node.nextNodeId === id) {
       next[key] = { ...node, nextNodeId: undefined }
+    } else if (node.type === 'free_text' && node.nextNodeId === id) {
+      next[key] = { ...node, nextNodeId: undefined }
+    } else if (node.type === 'text_input') {
+      const transitions: Record<string, string> = {}
+      for (const [k, v] of Object.entries(node.transitions)) {
+        transitions[k] = v === id ? '' : v
+      }
+      const fallback = node.fallback
+      const cleanedFallback = typeof fallback === 'object' && fallback !== null && fallback.transition === id ? 'reprompt' : fallback
+      const cleanedDefault = node.defaultTransition === id ? undefined : node.defaultTransition
+      next[key] = { ...node, transitions, fallback: cleanedFallback, defaultTransition: cleanedDefault }
     }
   }
   return { nodes: next }
+}
+
+// ── Helpers para text_input ──
+
+export function setTextInputBody<T extends TextInputNode>(node: T, body: string): T {
+  return { ...node, body }
+}
+
+export function setTextInputStoreAs<T extends TextInputNode>(node: T, storeAs: string): T {
+  return { ...node, storeAs }
+}
+
+export function setTextInputDictionary<T extends TextInputNode>(node: T, dictionaryId: string): T {
+  return { ...node, matcher: { dictionaryId } }
+}
+
+export function setTextInputTransition<T extends TextInputNode>(node: T, catId: string, targetNodeId: string): T {
+  return { ...node, transitions: { ...node.transitions, [catId]: targetNodeId } }
+}
+
+export function setTextInputAssignment<T extends TextInputNode>(node: T, assignment: AssignmentDirective | undefined): T {
+  return { ...node, assignment }
+}
+
+export function setTextInputFallback<T extends TextInputNode>(node: T, fallback: TextInputNode['fallback']): T {
+  return { ...node, fallback }
+}
+
+export function setTextInputDefaultTransition<T extends TextInputNode>(node: T, targetNodeId: string): T {
+  return { ...node, defaultTransition: targetNodeId }
+}
+
+export function setTextInputOverride<T extends TextInputNode>(node: T, catId: string, directive: AssignmentDirective | undefined): T {
+  const overrides = { ...(node.assignmentOverrides ?? {}) }
+  if (directive === undefined) {
+    delete overrides[catId]
+  } else {
+    overrides[catId] = directive
+  }
+  return { ...node, assignmentOverrides: Object.keys(overrides).length ? overrides : undefined }
+}
+
+/** Crea un mensaje de cierre y lo vincula a la categoría del text_input. */
+export function addTextInputClosingMessage(
+  def: FlowDefinition,
+  parentId: string,
+  catId: string
+): FlowDefinition {
+  const nodes = def.nodes
+  const id = generateId(nodes, 'closing')
+  const child = newTextNode(id, '¡Gracias! Te contactaremos.')
+  const parent = nodes[parentId]
+  const next: Record<string, FlowNode> = { ...nodes, [id]: child }
+  if (parent && parent.type === 'text_input') {
+    next[parentId] = setTextInputTransition(parent, catId, id)
+  }
+  return { nodes: next }
+}
+
+/** Crea una sub-pregunta (interactive) y la vincula a la categoría del text_input. */
+export function addTextInputSubQuestion(
+  def: FlowDefinition,
+  parentId: string,
+  catId: string
+): FlowDefinition {
+  const nodes = def.nodes
+  const id = generateId(nodes, 'q')
+  const child = newInteractiveNode(id, 'Nueva pregunta')
+  const parent = nodes[parentId]
+  const next: Record<string, FlowNode> = { ...nodes, [id]: child }
+  if (parent && parent.type === 'text_input') {
+    next[parentId] = setTextInputTransition(parent, catId, id)
+  }
+  return { nodes: next }
+}
+
+/** Crea una pregunta abierta (text_input) hija y la vincula a la categoría del text_input. */
+export function addTextInputOpenForCategory(
+  def: FlowDefinition,
+  parentId: string,
+  catId: string
+): FlowDefinition {
+  const nodes = def.nodes
+  const id = generateId(nodes, 'ask')
+  const child = newTextInputNode(id, '¿Qué más necesitas?')
+  const parent = nodes[parentId]
+  const next: Record<string, FlowNode> = { ...nodes, [id]: child }
+  if (parent && parent.type === 'text_input') {
+    next[parentId] = setTextInputTransition(parent, catId, id)
+  }
+  return { nodes: next }
+}
+
+/** Crea un cierre y lo vincula al defaultTransition del text_input (destino general). */
+export function addTextInputDefaultClosingMessage(def: FlowDefinition, parentId: string): FlowDefinition {
+  const nodes = def.nodes
+  const id = generateId(nodes, 'closing')
+  const child = newTextNode(id, '¡Gracias! Te contactaremos.')
+  const parent = nodes[parentId]
+  const next: Record<string, FlowNode> = { ...nodes, [id]: child }
+  if (parent && parent.type === 'text_input') {
+    next[parentId] = setTextInputDefaultTransition(parent, id)
+  }
+  return { nodes: next }
+}
+
+/** Crea una sub-pregunta (interactive) y la vincula al defaultTransition del text_input. */
+export function addTextInputDefaultSubQuestion(def: FlowDefinition, parentId: string): FlowDefinition {
+  const nodes = def.nodes
+  const id = generateId(nodes, 'q')
+  const child = newInteractiveNode(id, 'Nueva pregunta')
+  const parent = nodes[parentId]
+  const next: Record<string, FlowNode> = { ...nodes, [id]: child }
+  if (parent && parent.type === 'text_input') {
+    next[parentId] = setTextInputDefaultTransition(parent, id)
+  }
+  return { nodes: next }
+}
+
+/** Crea una pregunta abierta (text_input) y la vincula al defaultTransition del text_input. */
+export function addTextInputDefaultOpen(def: FlowDefinition, parentId: string): FlowDefinition {
+  const nodes = def.nodes
+  const id = generateId(nodes, 'ask')
+  const child = newTextInputNode(id, '¿Qué más necesitas?')
+  const parent = nodes[parentId]
+  const next: Record<string, FlowNode> = { ...nodes, [id]: child }
+  if (parent && parent.type === 'text_input') {
+    next[parentId] = setTextInputDefaultTransition(parent, id)
+  }
+  return { nodes: next }
+}
+
+/** Crea un nodo text_input hijo vinculado al botón de un interactive_buttons. */
+export function addTextInputChild(
+  def: FlowDefinition,
+  parentId: string,
+  buttonId: string
+): FlowDefinition {
+  const nodes = def.nodes
+  const id = generateId(nodes, 'ask')
+  const child = newTextInputNode(id, '¿Qué necesitas?')
+  const parent = nodes[parentId]
+  const next: Record<string, FlowNode> = { ...nodes, [id]: child }
+  if (parent && parent.type === 'interactive_buttons') {
+    next[parentId] = setTransition(parent, buttonId, id)
+  }
+  return { nodes: next }
+}
+
+/** Crea una captura libre (free_text) como hija de un botón. */
+export function addFreeTextChild(
+  def: FlowDefinition,
+  parentId: string,
+  buttonId: string
+): FlowDefinition {
+  const nodes = def.nodes
+  const id = generateId(nodes, 'capture')
+  const child = newFreeTextNode(id, '¿Qué más quieres contarnos?')
+  const parent = nodes[parentId]
+  const next: Record<string, FlowNode> = { ...nodes, [id]: child }
+  if (parent && parent.type === 'interactive_buttons') {
+    next[parentId] = setTransition(parent, buttonId, id)
+  }
+  return { nodes: next }
+}
+
+/** Crea una captura libre (free_text) como destino general de un text_input. */
+export function addTextInputDefaultFreeText(def: FlowDefinition, parentId: string): FlowDefinition {
+  const nodes = def.nodes
+  const id = generateId(nodes, 'capture')
+  const child = newFreeTextNode(id, '¿Qué más quieres contarnos?')
+  const parent = nodes[parentId]
+  const next: Record<string, FlowNode> = { ...nodes, [id]: child }
+  if (parent && parent.type === 'text_input') {
+    next[parentId] = setTextInputDefaultTransition(parent, id)
+  }
+  return { nodes: next }
+}
+
+/** Crea una captura libre (free_text) como destino de una categoría de un text_input. */
+export function addTextInputFreeTextForCategory(def: FlowDefinition, parentId: string, catId: string): FlowDefinition {
+  const nodes = def.nodes
+  const id = generateId(nodes, 'capture')
+  const child = newFreeTextNode(id, '¿Qué más quieres contarnos?')
+  const parent = nodes[parentId]
+  const next: Record<string, FlowNode> = { ...nodes, [id]: child }
+  if (parent && parent.type === 'text_input') {
+    next[parentId] = setTextInputTransition(parent, catId, id)
+  }
+  return { nodes: next }
+}
+
+// ── Hijos de un free_text (vía nextNodeId) ──
+
+function linkFreeTextNext(def: FlowDefinition, parentId: string, child: FlowNode): FlowDefinition {
+  const id = child.id
+  const parent = def.nodes[parentId]
+  const next: Record<string, FlowNode> = { ...def.nodes, [id]: child }
+  if (parent && parent.type === 'free_text') {
+    next[parentId] = setFreeTextNext(parent, id)
+  }
+  return { nodes: next }
+}
+
+export function addFreeTextNextClosing(def: FlowDefinition, parentId: string): FlowDefinition {
+  const id = generateId(def.nodes, 'closing')
+  return linkFreeTextNext(def, parentId, newTextNode(id, '¡Gracias! Te contactaremos.'))
+}
+
+export function addFreeTextNextSubQuestion(def: FlowDefinition, parentId: string): FlowDefinition {
+  const id = generateId(def.nodes, 'q')
+  return linkFreeTextNext(def, parentId, newInteractiveNode(id, 'Nueva pregunta'))
+}
+
+export function addFreeTextNextOpen(def: FlowDefinition, parentId: string): FlowDefinition {
+  const id = generateId(def.nodes, 'ask')
+  return linkFreeTextNext(def, parentId, newTextInputNode(id, '¿Qué necesitas?'))
+}
+
+export function addFreeTextNextFreeText(def: FlowDefinition, parentId: string): FlowDefinition {
+  const id = generateId(def.nodes, 'capture')
+  return linkFreeTextNext(def, parentId, newFreeTextNode(id, '¿Qué más quieres contarnos?'))
 }

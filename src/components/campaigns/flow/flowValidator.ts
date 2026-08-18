@@ -1,10 +1,13 @@
 // Espejo del validador del backend (feedback en vivo en el editor).
+import { validateAssignmentDirective } from '@/lib/matcher/assignment-validator'
 import type {
   InteractiveButtonsNode,
   TextMessageNode,
+  TextInputNode,
+  FreeTextNode,
 } from './flowModel'
 
-export type { FlowDefinition, FlowNode, InteractiveButtonsNode, TextMessageNode } from './flowModel'
+export type { FlowDefinition, FlowNode, InteractiveButtonsNode, TextMessageNode, TextInputNode } from './flowModel'
 export type ValidationIssue = { field: string; code: string; message: string }
 
 const MAX_BUTTONS = 3
@@ -77,6 +80,10 @@ export function validateFlowDefinition(flow: unknown): ValidationIssue[] {
       if (n.nextNodeId !== undefined && n.nextNodeId !== '' && !nodeIds.has(n.nextNodeId)) {
         issues.push(issue(`${base}.nextNodeId`, 'NODE_REF_NOT_FOUND', `nextNodeId apunta a nodo inexistente ("${n.nextNodeId}").`))
       }
+    } else if (node.type === 'text_input') {
+      validateTextInput(base, node as unknown as TextInputNode, nodeIds, issues)
+    } else if (node.type === 'free_text') {
+      validateFreeText(base, node as unknown as FreeTextNode, nodeIds, issues)
     }
   }
 
@@ -103,11 +110,72 @@ function resolveEntry(nodes: Record<string, unknown>, entryNodeId?: string): str
   return first?.id ?? null
 }
 
+function validateTextInput(
+  base: string,
+  node: TextInputNode,
+  nodeIds: Set<string>,
+  issues: ValidationIssue[]
+): void {
+  if (typeof node.body !== 'string' || node.body.trim() === '') {
+    issues.push(issue(`${base}.body`, 'TEXT_INPUT_BODY_EMPTY', 'El prompt de text_input no puede estar vacío.'))
+  }
+  if (typeof node.storeAs !== 'string' || node.storeAs.trim() === '') {
+    issues.push(issue(`${base}.storeAs`, 'TEXT_INPUT_STOREAS_EMPTY', 'storeAs no puede estar vacío.'))
+  }
+  if (!node.matcher || typeof node.matcher.dictionaryId !== 'string' || node.matcher.dictionaryId.trim() === '') {
+    issues.push(issue(`${base}.matcher`, 'TEXT_INPUT_DICTIONARY_MISSING', 'matcher.dictionaryId es obligatorio.'))
+  }
+  for (const [catId, target] of Object.entries(node.transitions ?? {})) {
+    if (!target || !nodeIds.has(target)) {
+      issues.push(issue(`${base}.transitions.${catId}`, 'NODE_REF_NOT_FOUND', `La transición de la categoría "${catId}" apunta a un nodo inexistente ("${target}").`))
+    }
+  }
+  const fallback = node.fallback
+  if (typeof fallback === 'object' && fallback !== null) {
+    if (!fallback.transition || !nodeIds.has(fallback.transition)) {
+      issues.push(issue(`${base}.fallback.transition`, 'NODE_REF_NOT_FOUND', `fallback.transition apunta a un nodo inexistente ("${String(fallback.transition)}").`))
+    }
+  }
+  if (node.defaultTransition !== undefined && node.defaultTransition !== '' && !nodeIds.has(node.defaultTransition)) {
+    issues.push(issue(`${base}.defaultTransition`, 'NODE_REF_NOT_FOUND', `defaultTransition apunta a un nodo inexistente ("${node.defaultTransition}").`))
+  }
+  if (node.assignment) {
+    if (validateAssignmentDirective(node.assignment).length > 0) {
+      issues.push(issue(`${base}.assignment`, 'ASSIGNMENT_INVALID', 'La directiva de asignación es inválida.'))
+    }
+  }
+  if (node.assignmentOverrides) {
+    for (const [catId, directive] of Object.entries(node.assignmentOverrides)) {
+      if (validateAssignmentDirective(directive).length > 0) {
+        issues.push(issue(`${base}.assignmentOverrides.${catId}`, 'ASSIGNMENT_INVALID', `El override de asignación para "${catId}" es inválido.`))
+      }
+    }
+  }
+}
+
+function validateFreeText(
+  base: string,
+  node: FreeTextNode,
+  nodeIds: Set<string>,
+  issues: ValidationIssue[]
+): void {
+  if (typeof node.body !== 'string' || node.body.trim() === '') {
+    issues.push(issue(`${base}.body`, 'FREE_TEXT_BODY_EMPTY', 'El prompt de free_text no puede estar vacío.'))
+  }
+  if (typeof node.storeAs !== 'string' || node.storeAs.trim() === '') {
+    issues.push(issue(`${base}.storeAs`, 'FREE_TEXT_STOREAS_EMPTY', 'storeAs no puede estar vacío.'))
+  }
+  const next = node.nextNodeId
+  if (next !== undefined && next !== '' && !nodeIds.has(next)) {
+    issues.push(issue(`${base}.nextNodeId`, 'NODE_REF_NOT_FOUND', `nextNodeId apunta a un nodo inexistente ("${next}").`))
+  }
+}
+
 function detectCycles(nodes: Record<string, unknown>, entryId: string, issues: ValidationIssue[]): void {
   const WHITE = 0, GRAY = 1, BLACK = 2
   const color = new Map<string, number>()
   const dfs = (id: string): boolean => {
-    const node = nodes[id] as { type?: string; buttons?: { id: string }[]; transitions?: Record<string, string>; nextNodeId?: string } | undefined
+    const node = nodes[id] as { type?: string; buttons?: { id: string }[]; transitions?: Record<string, string>; nextNodeId?: string; fallback?: { transition: string } | string; defaultTransition?: string } | undefined
     if (!node || !isPlainObject(node)) return false
     const c = color.get(id) ?? WHITE
     if (c === GRAY) { issues.push(issue(`flow.nodes.${id}`, 'CYCLE', `Ciclo que incluye "${id}".`)); return true }
@@ -121,6 +189,14 @@ function detectCycles(nodes: Record<string, unknown>, entryId: string, issues: V
       }
     } else if (node.type === 'text_message') {
       if (node.nextNodeId && nodes[node.nextNodeId] && dfs(node.nextNodeId)) cycle = true
+    } else if (node.type === 'free_text') {
+      if (node.nextNodeId && nodes[node.nextNodeId] && dfs(node.nextNodeId)) cycle = true
+    } else if (node.type === 'text_input') {
+      for (const t of Object.values(node.transitions ?? {})) {
+        if (t && nodes[t] && dfs(t)) { cycle = true; break }
+      }
+      if (!cycle && typeof node.fallback === 'object' && node.fallback !== null && nodes[node.fallback.transition] && dfs(node.fallback.transition)) cycle = true
+      if (!cycle && node.defaultTransition && nodes[node.defaultTransition] && dfs(node.defaultTransition)) cycle = true
     }
     color.set(id, BLACK)
     return cycle

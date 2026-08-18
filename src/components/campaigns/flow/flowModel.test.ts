@@ -13,6 +13,7 @@ import {
   addChildQuestion,
   addClosingMessage,
   removeNode,
+  newTextInputNode,
   type FlowDefinition,
 } from './flowModel'
 
@@ -146,5 +147,22 @@ describe('flowModel — findEntryNodeId con entryNodeId/welcome', () => {
       nodes: { q: newInteractiveNode('q', 'x'), welcome: newInteractiveNode('welcome', 'w') },
     } as unknown as FlowDefinition
     expect(findEntryNodeId(def)).toBe('welcome')
+  })
+})
+
+
+describe('removeNode — text_input', () => {
+  it('borrar el nodo del defaultTransition limpia la referencia (no deja huérfano)', () => {
+    const def = {
+      nodes: {
+        welcome: { ...newInteractiveNode('welcome', '?'), transitions: { b1: 'ask' } } as never,
+        ask: { id: 'ask', type: 'text_input', body: '¿?', storeAs: 'x', matcher: { dictionaryId: 'd' }, transitions: { jalisco: 'closing' }, defaultTransition: 'closing' } as never,
+        closing: newTextNode('closing', 'gracias'),
+      },
+    } as unknown as FlowDefinition
+    const next = removeNode(def, 'closing')
+    const ask = next.nodes.ask as { defaultTransition?: string; transitions: Record<string, string> }
+    expect(ask.defaultTransition).toBeUndefined()
+    expect(ask.transitions.jalisco).toBe('')
   })
 })
