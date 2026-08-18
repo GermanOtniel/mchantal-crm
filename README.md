@@ -28,6 +28,14 @@ npm run dev
 - **Diccionarios** (`/dictionaries`): diccionarios reutilizables de matchers (clasificadores de texto libre). Incluye el preset de sistema `estados-de-mexico` (32 estados). Se pueden clonar, editar y probar en vivo.
 - **Ejecutivos** (`/executives`): usuarios marcados como ejecutivo, con perfil de cobertura (qué estados/zonas atienden) para la asignación automática.
 - **Leads** (`/leads`): listado de leads inscritos con sus respuestas detectadas y la asignación (ejecutivo/pool/pendiente manual).
+- **Roles** (`/settings/roles`): gestión de roles y permisos. Los roles del sistema (`super-admin`, `general-admin`) son de solo lectura; los personalizados se pueden crear, editar y borrar.
+- **Usuarios** (`/settings/users`): asignación de roles a usuarios.
+
+## Permisos y sesión
+
+- La navegación y las rutas se muestran/acceden según los permisos del usuario en sesión (`usePermission`/`RequirePermission`).
+- El rol `super-admin` está oculto para quien no lo tiene: un `general-admin` no ve ese rol ni puede asignarlo (el backend lo preserva al editar roles de un usuario que ya lo tiene).
+- Al iniciar sesión se guardan `accessToken` (7d) y `refreshToken`; al expirar el access, el cliente refresca la sesión de forma transparente (single-flight) sin pedir relogin.
 
 ## Editor de flujo conversacional
 
@@ -48,9 +56,11 @@ src/
 │   ├── layout/     # AppLayout, Sidebar
 │   └── shared/     # PageLoader y componentes globales
 ├── lib/
-│   ├── axios.ts    # Cliente HTTP con interceptores JWT
+│   ├── axios.ts          # Cliente HTTP + refresh-on-401
+│   ├── refresh-handler.ts # Lógica de refresh de sesión (single-flight)
+│   ├── rbac/permissions.ts# Catálogo de permisos (mirror del backend)
 │   ├── queryClient.ts
-│   └── utils.ts    # cn() helper
+│   └── utils.ts          # cn() helper
 ├── store/
 │   ├── authStore.ts  # Sesión del usuario
 │   └── uiStore.ts    # Estado de UI (sidebar)
