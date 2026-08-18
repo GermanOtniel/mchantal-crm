@@ -506,13 +506,31 @@ function PoolFields({ directive, storeAs, coverageKeys, onChange }: {
         <div className="space-y-2">
           <div className="space-y-1">
             <Label htmlFor="cov-attr">Atributo de cobertura</Label>
-            <Input id="cov-attr" list="coverage-keys" value={sel.attribute} onChange={(e) => setSelector({ ...sel, attribute: e.target.value })} placeholder="states" className="h-8" />
-            <datalist id="coverage-keys">
-              {coverageKeys.map((k) => (
-                <option key={k} value={k} />
-              ))}
-            </datalist>
-            <p className="text-xs text-text-muted">Debe coincidir con el atributo que usaste en <strong>Ejecutivos → Cobertura</strong>. {coverageKeys.length > 0 ? 'Elige uno de la lista o escribe uno nuevo.' : 'Aún no hay ejecutivos con cobertura; escribe uno y créalo luego en Ejecutivos.'}</p>
+            {coverageKeys.length > 0 && (
+              <select
+                id={coverageKeys.includes(sel.attribute) ? 'cov-attr' : undefined}
+                value={coverageKeys.includes(sel.attribute) ? sel.attribute : '__other__'}
+                onChange={(e) => setSelector({ ...sel, attribute: e.target.value === '__other__' ? '' : e.target.value })}
+                className="h-8 w-full rounded-md border border-surface-border bg-surface-card px-2 text-sm text-text-base"
+                aria-label="Atributo de cobertura"
+              >
+                {coverageKeys.map((k) => (
+                  <option key={k} value={k}>{k}</option>
+                ))}
+                <option value="__other__">Otra (escribir nueva)…</option>
+              </select>
+            )}
+            {!coverageKeys.includes(sel.attribute) && (
+              <Input
+                id={coverageKeys.length === 0 ? 'cov-attr' : undefined}
+                value={sel.attribute}
+                onChange={(e) => setSelector({ ...sel, attribute: e.target.value })}
+                placeholder="states"
+                className="h-8"
+                aria-label="Nuevo atributo de cobertura"
+              />
+            )}
+            <p className="text-xs text-text-muted">Debe coincidir con el atributo que usaste en <strong>Ejecutivos → Cobertura</strong>. {coverageKeys.length > 0 ? 'Elige uno existente o "Otra…" para escribir uno nuevo.' : 'Aún no hay ejecutivos con cobertura; escribe uno y créalo luego en Ejecutivos.'}</p>
           </div>
           <div className="space-y-1">
             <Label htmlFor="cov-val">Valor (puede usar {`{{answers.X}}`})</Label>
