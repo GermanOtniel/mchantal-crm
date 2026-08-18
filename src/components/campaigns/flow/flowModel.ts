@@ -221,7 +221,8 @@ export function removeNode(def: FlowDefinition, id: string): FlowDefinition {
       }
       const fallback = node.fallback
       const cleanedFallback = typeof fallback === 'object' && fallback !== null && fallback.transition === id ? 'reprompt' : fallback
-      next[key] = { ...node, transitions, fallback: cleanedFallback }
+      const cleanedDefault = node.defaultTransition === id ? undefined : node.defaultTransition
+      next[key] = { ...node, transitions, fallback: cleanedFallback, defaultTransition: cleanedDefault }
     }
   }
   return { nodes: next }
