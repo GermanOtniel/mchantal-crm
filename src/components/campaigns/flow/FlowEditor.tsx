@@ -102,6 +102,7 @@ export function FlowEditor({ value, onChange }: Props) {
     <div className="space-y-3">
       <FlowTree
         nodeId={entryId}
+        pathKey={entryId}
         nodes={value.nodes}
         depth={0}
         collapsed={collapsed}
@@ -139,6 +140,7 @@ export function FlowEditor({ value, onChange }: Props) {
 
 type TreeProps = {
   nodeId: string
+  pathKey: string
   nodes: Record<string, FlowNode>
   depth: number
   collapsed: Set<string>
@@ -164,10 +166,10 @@ type TreeProps = {
   issuesByNode: Map<string, ValidationIssue[]>
 }
 
-function FlowTree({ nodeId, nodes, depth, collapsed, onToggle, onUpdate, onRemove, onAddChildQuestion, onAddClosingMessage, onAddTextInput, onAddFreeText, onAddTextInputClosing, onAddTextInputSubQuestion, onAddTextInputOpenForCategory, onAddTextInputFreeTextForCategory, onAddTextInputDefaultClosing, onAddTextInputDefaultSubQuestion, onAddTextInputDefaultOpen, onAddTextInputDefaultFreeText, onAddFreeTextNextClosing, onAddFreeTextNextSubQuestion, onAddFreeTextNextOpen, onAddFreeTextNextFreeText, issuesByNode }: TreeProps) {
+function FlowTree({ nodeId, pathKey, nodes, depth, collapsed, onToggle, onUpdate, onRemove, onAddChildQuestion, onAddClosingMessage, onAddTextInput, onAddFreeText, onAddTextInputClosing, onAddTextInputSubQuestion, onAddTextInputOpenForCategory, onAddTextInputFreeTextForCategory, onAddTextInputDefaultClosing, onAddTextInputDefaultSubQuestion, onAddTextInputDefaultOpen, onAddTextInputDefaultFreeText, onAddFreeTextNextClosing, onAddFreeTextNextSubQuestion, onAddFreeTextNextOpen, onAddFreeTextNextFreeText, issuesByNode }: TreeProps) {
   const node = nodes[nodeId]
   if (!node) return null
-  const isCollapsed = collapsed.has(nodeId)
+  const isCollapsed = collapsed.has(pathKey)
   const nodeIssues = issuesByNode.get(nodeId) ?? []
   const hasIssue = nodeIssues.length > 0
 
@@ -184,7 +186,7 @@ function FlowTree({ nodeId, nodes, depth, collapsed, onToggle, onUpdate, onRemov
           node={node}
           hasIssue={hasIssue}
           isCollapsed={isCollapsed}
-          onToggle={() => onToggle(nodeId)}
+          onToggle={() => onToggle(pathKey)}
           onUpdate={(patch) => onUpdate(nodeId, patch)}
           onRemove={() => onRemove(nodeId)}
         />
@@ -194,7 +196,7 @@ function FlowTree({ nodeId, nodes, depth, collapsed, onToggle, onUpdate, onRemov
           nodes={nodes}
           hasIssue={hasIssue}
           isCollapsed={isCollapsed}
-          onToggle={() => onToggle(nodeId)}
+          onToggle={() => onToggle(pathKey)}
           onUpdate={(patch) => onUpdate(nodeId, patch)}
           onRemove={() => onRemove(nodeId)}
           onAddClosing={(catId) => onAddTextInputClosing(nodeId, catId)}
@@ -212,7 +214,7 @@ function FlowTree({ nodeId, nodes, depth, collapsed, onToggle, onUpdate, onRemov
           nodes={nodes}
           hasIssue={hasIssue}
           isCollapsed={isCollapsed}
-          onToggle={() => onToggle(nodeId)}
+          onToggle={() => onToggle(pathKey)}
           onUpdate={(patch) => onUpdate(nodeId, patch)}
           onRemove={() => onRemove(nodeId)}
           onAddClosing={() => onAddFreeTextNextClosing(nodeId)}
@@ -240,6 +242,7 @@ function FlowTree({ nodeId, nodes, depth, collapsed, onToggle, onUpdate, onRemov
               {target && nodes[target] ? (
                 <FlowTree
                   nodeId={target}
+                  pathKey={`${pathKey}/${btn.id}/${target}`}
                   nodes={nodes}
                   depth={depth + 1}
                   collapsed={collapsed}
@@ -317,6 +320,7 @@ function FlowTree({ nodeId, nodes, depth, collapsed, onToggle, onUpdate, onRemov
             </div>
             <FlowTree
               nodeId={target}
+              pathKey={`${pathKey}/${key}/${target}`}
               nodes={nodes}
               depth={depth + 1}
               collapsed={collapsed}
@@ -348,6 +352,7 @@ function FlowTree({ nodeId, nodes, depth, collapsed, onToggle, onUpdate, onRemov
       {node.type === 'text_message' && node.nextNodeId && nodes[node.nextNodeId] && (
         <FlowTree
           nodeId={node.nextNodeId}
+          pathKey={`${pathKey}/next/${node.nextNodeId}`}
           nodes={nodes}
           depth={depth + 1}
           collapsed={collapsed}
@@ -377,6 +382,7 @@ function FlowTree({ nodeId, nodes, depth, collapsed, onToggle, onUpdate, onRemov
       {node.type === 'free_text' && node.nextNodeId && nodes[node.nextNodeId] && (
         <FlowTree
           nodeId={node.nextNodeId}
+          pathKey={`${pathKey}/next/${node.nextNodeId}`}
           nodes={nodes}
           depth={depth + 1}
           collapsed={collapsed}

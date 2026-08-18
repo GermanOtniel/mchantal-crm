@@ -154,4 +154,28 @@ describe('FlowEditor — text_input', () => {
     expect(targetId).not.toBe('')
     expect((next as FlowDefinition).nodes[targetId].type).toBe('free_text')
   })
+
+
+  it('convergencia: dos botones al mismo nodo se colapsan independientemente', async () => {
+    const flow = {
+      nodes: {
+        welcome: {
+          id: 'welcome', type: 'interactive_buttons', body: '¿?',
+          buttons: [{ id: 'mas', title: 'mas de 1000' }, { id: 'menos', title: 'menos de 1000' }],
+          transitions: { mas: 'ubicacion', menos: 'ubicacion' },
+          onFreeText: 'reprompt' as const,
+        },
+        ubicacion: { id: 'ubicacion', type: 'text_input', body: '¿De qué estado?', storeAs: 'estado', matcher: { dictionaryId: 'd1' }, transitions: {}, fallback: 'reprompt' as const },
+      },
+    } as unknown as FlowDefinition
+    renderWithProviders(flow)
+    await screen.findByLabelText('Diccionario')
+    // 3 chevrons "Colapsar": welcome + 2 ocurrencias de ubicacion
+    expect(screen.getAllByLabelText('Colapsar')).toHaveLength(3)
+    // colapsa la primera ocurrencia de ubicacion (índice 1; [0] es welcome)
+    fireEvent.click(screen.getAllByLabelText('Colapsar')[1])
+    // independientes: welcome + la 2a ocurrencia siguen "Colapsar"; solo la 1a pasa a "Expandir"
+    expect(screen.getAllByLabelText('Colapsar')).toHaveLength(2)
+    expect(screen.getAllByLabelText('Expandir')).toHaveLength(1)
+  })
 })
