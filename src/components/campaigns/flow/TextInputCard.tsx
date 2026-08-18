@@ -344,13 +344,15 @@ function AssignmentBox({ node, categories, onAssignment, onSetOverrides }: {
   const [overrideEnabled, setOverrideEnabled] = useState(false)
   const { data: executives } = useQuery({ queryKey: ['executives'], queryFn: fetchExecutives })
   const activeExecs = executives?.filter((e) => e.isActive) ?? []
+  const coverageKeys = Array.from(new Set(activeExecs.flatMap((e) => Object.keys(e.coverage).filter((k) => e.coverage[k].length > 0)))).sort()
+  const defaultAttr = coverageKeys[0] ?? 'states'
   const mode = node.assignment?.mode ?? 'none'
 
   function setMode(m: string) {
     if (m === 'none') onAssignment(undefined)
     else if (m === 'manual') onAssignment({ mode: 'manual' })
     else if (m === 'executive') onAssignment({ mode: 'executive', executiveId: activeExecs[0]?.id ?? '' })
-    else onAssignment({ mode: 'pool', selector: { kind: 'coverage', attribute: 'states', value: `{{answers.${node.storeAs || 'respuesta'}}}` }, strategy: 'round_robin' })
+    else onAssignment({ mode: 'pool', selector: { kind: 'coverage', attribute: defaultAttr, value: `{{answers.${node.storeAs || 'respuesta'}}}` }, strategy: 'round_robin' })
   }
 
   function setOverride(catId: string, d: AssignmentDirective | undefined) {
@@ -396,7 +398,7 @@ function AssignmentBox({ node, categories, onAssignment, onSetOverrides }: {
       </div>
 
       {node.assignment?.mode === 'pool' && (
-        <PoolFields directive={node.assignment} storeAs={node.storeAs} onChange={(d) => onAssignment(d)} />
+        <PoolFields directive={node.assignment} storeAs={node.storeAs} coverageKeys={coverageKeys} onChange={(d) => onAssignment(d)} />
       )}
       {node.assignment?.mode === 'executive' && (
         <div className="space-y-1.5">
@@ -457,7 +459,7 @@ function AssignmentBox({ node, categories, onAssignment, onSetOverrides }: {
                     return (
                       <div key={catId} className="rounded-md border border-surface-border p-2">
                         <p className="text-xs font-medium text-text-base mb-1.5">{cat?.label ?? catId}</p>
-                        <CategoryOverrideEditor storeAs={node.storeAs} override={node.assignmentOverrides![catId]} onChange={(d) => setOverride(catId, d)} executives={activeExecs} />
+                        <CategoryOverrideEditor storeAs={node.storeAs} override={node.assignmentOverrides![catId]} coverageKeys={coverageKeys} onChange={(d) => setOverride(catId, d)} executives={activeExecs} />
                       </div>
                     )
                   })}
@@ -471,9 +473,10 @@ function AssignmentBox({ node, categories, onAssignment, onSetOverrides }: {
   )
 }
 
-function PoolFields({ directive, storeAs, onChange }: {
+function PoolFields({ directive, storeAs, coverageKeys, onChange }: {
   directive: Extract<AssignmentDirective, { mode: 'pool' }>
   storeAs: string
+  coverageKeys: string[]
   onChange: (d: Extract<AssignmentDirective, { mode: 'pool' }>) => void
 }) {
   const sel = directive.selector
@@ -486,7 +489,7 @@ function PoolFields({ directive, storeAs, onChange }: {
             key={k}
             type="button"
             onClick={() => {
-              if (k === 'coverage') setSelector({ kind: 'coverage', attribute: 'states', value: `{{answers.${storeAs || 'respuesta'}}}` })
+              if (k === 'coverage') setSelector({ kind: 'coverage', attribute: coverageKeys[0] ?? 'states', value: `{{answers.${storeAs || 'respuesta'}}}` })
               else if (k === 'executive_ids') setSelector({ kind: 'executive_ids', ids: [] })
               else setSelector({ kind: 'all_active' })
             }}
@@ -500,10 +503,16 @@ function PoolFields({ directive, storeAs, onChange }: {
         ))}
       </div>
       {sel.kind === 'coverage' && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div className="space-y-2">
           <div className="space-y-1">
             <Label htmlFor="cov-attr">Atributo de cobertura</Label>
-            <Input id="cov-attr" value={sel.attribute} onChange={(e) => setSelector({ ...sel, attribute: e.target.value })} placeholder="states" className="h-8" />
+            <Input id="cov-attr" list="coverage-keys" value={sel.attribute} onChange={(e) => setSelector({ ...sel, attribute: e.target.value })} placeholder="states" className="h-8" />
+            <datalist id="coverage-keys">
+              {coverageKeys.map((k) => (
+                <option key={k} value={k} />
+              ))}
+            </datalist>
+            <p className="text-xs text-text-muted">Debe coincidir con el atributo que usaste en <strong>Ejecutivos → Cobertura</strong>. {coverageKeys.length > 0 ? 'Elige uno de la lista o escribe uno nuevo.' : 'Aún no hay ejecutivos con cobertura; escribe uno y créalo luego en Ejecutivos.'}</p>
           </div>
           <div className="space-y-1">
             <Label htmlFor="cov-val">Valor (puede usar {`{{answers.X}}`})</Label>
@@ -543,18 +552,19 @@ function PoolFields({ directive, storeAs, onChange }: {
   )
 }
 
-function CategoryOverrideEditor({ storeAs, override, onChange, executives }: {
+function CategoryOverrideEditor({ storeAs, override, onChange, executives, coverageKeys }: {
   storeAs: string
   override: AssignmentDirective | undefined
   onChange: (d: AssignmentDirective | undefined) => void
   executives: { id: string; fullName: string }[]
+  coverageKeys: string[]
 }) {
   const mode = override?.mode ?? 'inherit'
   function setMode(m: string) {
     if (m === 'inherit') onChange(undefined)
     else if (m === 'manual') onChange({ mode: 'manual' })
     else if (m === 'executive') onChange({ mode: 'executive', executiveId: executives[0]?.id ?? '' })
-    else onChange({ mode: 'pool', selector: { kind: 'coverage', attribute: 'states', value: `{{answers.${storeAs || 'respuesta'}}}` }, strategy: 'round_robin' })
+    else onChange({ mode: 'pool', selector: { kind: 'coverage', attribute: coverageKeys[0] ?? 'states', value: `{{answers.${storeAs || 'respuesta'}}}` }, strategy: 'round_robin' })
   }
   return (
     <div className="space-y-2">
@@ -574,7 +584,7 @@ function CategoryOverrideEditor({ storeAs, override, onChange, executives }: {
         ))}
       </div>
       {override?.mode === 'pool' && (
-        <PoolFields directive={override} storeAs={storeAs} onChange={(d) => onChange(d)} />
+        <PoolFields directive={override} storeAs={storeAs} coverageKeys={coverageKeys} onChange={(d) => onChange(d)} />
       )}
       {override?.mode === 'executive' && (
         executives.length > 0 ? (

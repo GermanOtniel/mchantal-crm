@@ -178,4 +178,13 @@ describe('FlowEditor — text_input', () => {
     expect(screen.getAllByLabelText('Colapsar')).toHaveLength(2)
     expect(screen.getAllByLabelText('Expandir')).toHaveLength(1)
   })
+
+  it('al elegir Pool por cobertura, el atributo toma una dimensión existente de los ejecutivos', async () => {
+    let next: FlowDefinition | undefined
+    renderWithProviders(flowWithTextInput(), (n) => (next = n))
+    await screen.findByLabelText('Diccionario')
+    fireEvent.click(screen.getByRole('button', { name: 'Pool por cobertura' }))
+    const directive = (next as FlowDefinition).nodes.ask_estado as { assignment?: { selector: { attribute: string } } }
+    expect(directive.assignment?.selector.attribute).toBe('states')
+  })
 })
