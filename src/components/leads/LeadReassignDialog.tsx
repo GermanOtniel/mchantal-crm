@@ -40,6 +40,12 @@ export function LeadReassignDialog({ lead, open, onOpenChange, onReassigned }: P
     }
   }, [open])
 
+  useEffect(() => {
+    if (open && executivesQuery.isError) {
+      toast.error('No se pudo cargar la lista de ejecutivos.')
+    }
+  }, [open, executivesQuery.isError])
+
   const mutation = useMutation({
     mutationFn: () =>
       reassignLead(lead.id, {
@@ -98,6 +104,14 @@ export function LeadReassignDialog({ lead, open, onOpenChange, onReassigned }: P
                 </option>
               ))}
             </select>
+            {executivesQuery.isLoading && (
+              <p className="text-xs text-muted-foreground">Cargando ejecutivos…</p>
+            )}
+            {executivesQuery.isError && (
+              <p className="text-sm text-destructive">
+                No se pudo cargar la lista de ejecutivos. Intenta cerrar y abrir el diálogo.
+              </p>
+            )}
           </div>
 
           <div className="space-y-2">

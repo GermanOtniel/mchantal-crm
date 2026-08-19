@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { toast } from 'sonner'
 import * as leadsApi from '@/lib/api/leads'
 import { LeadReassignDialog } from './LeadReassignDialog'
 import type { LeadExecutive } from '@/lib/api/leads'
@@ -13,6 +14,10 @@ vi.mock('@/lib/api/leads', () => ({
 
 vi.mock('@/lib/api/auth', () => ({
   getApiErrorMessage: vi.fn((_e: unknown, fallback: string) => fallback),
+}))
+
+vi.mock('sonner', () => ({
+  toast: { error: vi.fn(), success: vi.fn() },
 }))
 
 const executives: LeadExecutive[] = [
@@ -96,5 +101,16 @@ describe('LeadReassignDialog', () => {
   it('muestra el contexto Campaña · Folio', async () => {
     renderDialog()
     await waitFor(() => expect(screen.getByText('Demo · MC-ABC')).toBeInTheDocument())
+  })
+
+  it('muestra un mensaje de error si la lista de ejecutivos no carga', async () => {
+    vi.mocked(leadsApi.fetchLeadExecutives).mockRejectedValue(new Error('boom'))
+    renderDialog()
+    await waitFor(() =>
+      expect(
+        screen.getByText(/No se pudo cargar la lista de ejecutivos. Intenta cerrar y abrir el diálogo\./),
+      ).toBeInTheDocument(),
+    )
+    expect(toast.error).toHaveBeenCalledWith('No se pudo cargar la lista de ejecutivos.')
   })
 })
