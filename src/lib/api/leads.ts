@@ -13,9 +13,49 @@ export type Lead = {
   assignedExecutiveName: string | null
   assignedAt: string | null
   enrolledAt: string
+  status: string
+  needsReply: boolean
 }
 
-export async function fetchLeads(): Promise<Lead[]> {
-  const { data } = await api.get<{ leads: Lead[] }>('/v1/leads')
-  return data.leads
+export type LeadsPageResult = {
+  items: Lead[]
+  page: number
+  pageSize: number
+  total: number
+  totalPages: number
+}
+
+export type LeadFilterOptions = {
+  campaigns: { id: string; name: string }[]
+  executives: { id: string; fullName: string }[]
+}
+
+export type FetchLeadsParams = {
+  page?: number
+  campaignId?: string
+  status?: string
+  assignment?: string
+  q?: string
+}
+
+export async function fetchLeads(params: FetchLeadsParams = {}): Promise<LeadsPageResult> {
+  const { data } = await api.get<LeadsPageResult>('/v1/leads', {
+    params: {
+      page: params.page,
+      campaignId: params.campaignId,
+      status: params.status,
+      assignment: params.assignment,
+      q: params.q,
+    },
+  })
+  return data
+}
+
+export async function fetchLeadFilterOptions(): Promise<LeadFilterOptions> {
+  const { data } = await api.get<LeadFilterOptions>('/v1/leads/filter-options')
+  return data
+}
+
+export async function clearNeedsReply(leadId: string): Promise<void> {
+  await api.post(`/v1/leads/${leadId}/clear-needs-reply`)
 }
