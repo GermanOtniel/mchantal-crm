@@ -28,9 +28,9 @@ const Q_MIN_CHARS = 6
 const Q_DEBOUNCE_MS = 400
 
 function AssignmentBadge({ mode, name }: { mode: string | null; name: string | null }) {
-  if (!mode) return <Badge variant="outline" className="border-surface-border text-text-muted">Sin asignar</Badge>
+  if (name) return <Badge className="bg-success/10 text-success">{name}</Badge>
   if (mode === 'manual') return <Badge className="bg-warning/10 text-warning">Pendiente manual</Badge>
-  return <Badge className="bg-success/10 text-success">{name ?? 'Asignado'}</Badge>
+  return <Badge variant="outline" className="border-surface-border text-text-muted">Sin asignar</Badge>
 }
 
 function RowActions({ leadId }: { leadId: string }) {

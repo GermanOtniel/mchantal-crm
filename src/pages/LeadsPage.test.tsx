@@ -159,6 +159,43 @@ describe('LeadsPage — menú Acciones (tres puntitos)', () => {
   })
 })
 
+describe('LeadsPage — badge de asignación (nombre primero)', () => {
+  it('muestra el ejecutivo asignado aunque el mode sea manual', async () => {
+    setUser(['leads.read'])
+    vi.mocked(leadsApi.fetchLeads).mockResolvedValue(page([lead({ assignmentMode: 'manual', assignedExecutiveName: 'Pepe' })]))
+    renderPage()
+    await waitFor(() => expect(screen.getByText('MC-ABC')).toBeInTheDocument())
+    expect(screen.getByText('Pepe')).toBeInTheDocument()
+    expect(screen.queryByText(/pendiente manual/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/sin asignar/i)).not.toBeInTheDocument()
+  })
+
+  it('muestra el ejecutivo asignado aunque el mode sea null', async () => {
+    setUser(['leads.read'])
+    vi.mocked(leadsApi.fetchLeads).mockResolvedValue(page([lead({ assignmentMode: null, assignedExecutiveName: 'Pepe' })]))
+    renderPage()
+    await waitFor(() => expect(screen.getByText('MC-ABC')).toBeInTheDocument())
+    expect(screen.getByText('Pepe')).toBeInTheDocument()
+    expect(screen.queryByText(/sin asignar/i)).not.toBeInTheDocument()
+  })
+
+  it('sin ejecutivo y mode manual muestra Pendiente manual', async () => {
+    setUser(['leads.read'])
+    vi.mocked(leadsApi.fetchLeads).mockResolvedValue(page([lead({ assignmentMode: 'manual', assignedExecutiveId: null, assignedExecutiveName: null })]))
+    renderPage()
+    await waitFor(() => expect(screen.getByText('MC-ABC')).toBeInTheDocument())
+    expect(screen.getByText(/pendiente manual/i)).toBeInTheDocument()
+  })
+
+  it('sin ejecutivo y sin mode muestra Sin asignar', async () => {
+    setUser(['leads.read'])
+    vi.mocked(leadsApi.fetchLeads).mockResolvedValue(page([lead({ assignmentMode: null, assignedExecutiveId: null, assignedExecutiveName: null })]))
+    renderPage()
+    await waitFor(() => expect(screen.getByText('MC-ABC')).toBeInTheDocument())
+    expect(screen.getByText(/sin asignar/i)).toBeInTheDocument()
+  })
+})
+
 describe('LeadsPage — paginación', () => {
   it('muestra Página X / Y y total', async () => {
     setUser(['leads.read'])
