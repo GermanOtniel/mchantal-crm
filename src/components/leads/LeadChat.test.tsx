@@ -80,4 +80,57 @@ describe('LeadChat', () => {
       screen.getByRole('button', { name: /enviar mensaje/i }),
     ).toBeInTheDocument()
   })
+
+  it('muestra los mensajes ordenados de más antiguo a más nuevo (top→bottom)', async () => {
+    setUser(['leads.attend'])
+    // listMessages devuelve newest-first (sentAt DESC, id DESC).
+    vi.mocked(whatsappApi.listMessages).mockResolvedValue({
+      items: [
+        {
+          id: 'm3',
+          conversationId: 'c1',
+          direction: 'inbound',
+          providerMessageId: 'p3',
+          type: 'text',
+          bodyText: 'Mensaje mas nuevo',
+          status: 'read',
+          sentAt: '2026-08-18T12:00:00Z',
+        },
+        {
+          id: 'm2',
+          conversationId: 'c1',
+          direction: 'inbound',
+          providerMessageId: 'p2',
+          type: 'text',
+          bodyText: 'Mensaje del medio',
+          status: 'read',
+          sentAt: '2026-08-18T11:00:00Z',
+        },
+        {
+          id: 'm1',
+          conversationId: 'c1',
+          direction: 'inbound',
+          providerMessageId: 'p1',
+          type: 'text',
+          bodyText: 'Mensaje mas antiguo',
+          status: 'read',
+          sentAt: '2026-08-18T10:00:00Z',
+        },
+      ],
+      nextCursor: null,
+    })
+    const { container } = renderChat({ conversationId: 'c1', leadId: 'l1' })
+    await waitFor(() =>
+      expect(screen.getByText('Mensaje mas nuevo')).toBeInTheDocument(),
+    )
+
+    // El orden en el DOM debe ser oldest→mid→newest (de arriba a abajo).
+    const bubbles = container.querySelectorAll('p.whitespace-pre-wrap')
+    const bodies = Array.from(bubbles).map((el) => el.textContent)
+    expect(bodies).toEqual([
+      'Mensaje mas antiguo',
+      'Mensaje del medio',
+      'Mensaje mas nuevo',
+    ])
+  })
 })

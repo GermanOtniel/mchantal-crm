@@ -24,7 +24,9 @@ export function LeadChat({ conversationId, leadId }: LeadChatProps) {
 
 function ChatContent({ conversationId, leadId }: LeadChatProps) {
   const q = useMessages(conversationId)
-  const messages = q.data?.pages.flatMap((p) => p.items) ?? []
+  const messages = q.data
+    ? q.data.pages.flatMap((p) => p.items).slice().reverse()
+    : []
 
   useWhatsAppRealtime({ conversationId, leadId, enabled: true })
 
