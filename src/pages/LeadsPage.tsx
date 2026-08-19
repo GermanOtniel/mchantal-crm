@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import { Loader2, Inbox, MoreHorizontal } from 'lucide-react'
-import { fetchLeads, fetchLeadFilterOptions, clearNeedsReply } from '@/lib/api/leads'
+import { fetchLeads, fetchLeadFilterOptions } from '@/lib/api/leads'
 import { usePermission } from '@/hooks/usePermission'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { PERMISSIONS } from '@/lib/rbac/permissions'
@@ -74,8 +74,6 @@ export function LeadsPage() {
   const canCampaign = usePermission(PERMISSIONS.LEADS_FILTER_CAMPAIGN)
   const canStatus = usePermission(PERMISSIONS.LEADS_FILTER_STATUS)
   const canAssignment = usePermission(PERMISSIONS.LEADS_FILTER_ASSIGNMENT)
-  const canClear = usePermission(PERMISSIONS.LEADS_CLEAR_NEEDS_REPLY)
-
   const [qInput, setQInput] = useState(searchParams.get('q') ?? '')
   const qDebounced = useDebouncedValue(qInput, Q_DEBOUNCE_MS)
 
@@ -115,12 +113,6 @@ export function LeadsPage() {
   const { data: options } = useQuery({
     queryKey: ['leads', 'filter-options'],
     queryFn: fetchLeadFilterOptions,
-  })
-
-  const qc = useQueryClient()
-  const clearMutation = useMutation({
-    mutationFn: (leadId: string) => clearNeedsReply(leadId),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['leads'] }),
   })
 
   function update(key: string, value?: string) {
@@ -253,17 +245,7 @@ export function LeadsPage() {
                   <TableCell><AssignmentBadge mode={l.assignmentMode} name={l.assignedExecutiveName} /></TableCell>
                   <TableCell>
                     {l.needsReply ? (
-                      <div className="flex items-center gap-2">
-                        <Badge className="bg-warning/10 text-warning">Requiere respuesta</Badge>
-                        {canClear && (
-                          <button
-                            onClick={() => clearMutation.mutate(l.id)}
-                            className="text-xs underline text-text-muted"
-                          >
-                            Marcar como atendido
-                          </button>
-                        )}
-                      </div>
+                      <Badge className="bg-warning/10 text-warning">Requiere respuesta</Badge>
                     ) : (
                       <Badge className="bg-success/10 text-success">Respondido</Badge>
                     )}

@@ -11,7 +11,6 @@ import type { Lead, LeadsPageResult, LeadFilterOptions } from '@/lib/api/leads'
 vi.mock('@/lib/api/leads', () => ({
   fetchLeads: vi.fn(),
   fetchLeadFilterOptions: vi.fn(),
-  clearNeedsReply: vi.fn(),
 }))
 
 const lead = (over: Partial<Lead> = {}): Lead => ({
@@ -48,7 +47,6 @@ beforeEach(() => {
   useAuthStore.setState({ user: null })
   vi.mocked(leadsApi.fetchLeads).mockResolvedValue(page([lead()]))
   vi.mocked(leadsApi.fetchLeadFilterOptions).mockResolvedValue(filterOpts)
-  vi.mocked(leadsApi.clearNeedsReply).mockResolvedValue(undefined)
 })
 
 function setUser(perms: string[]) {
@@ -127,23 +125,7 @@ describe('LeadsPage — render de filas', () => {
 })
 
 describe('LeadsPage — needsReply y Marcar como atendido', () => {
-  it('muestra indicador Requiere respuesta cuando needsReply true', async () => {
-    setUser(['leads.read'])
-    vi.mocked(leadsApi.fetchLeads).mockResolvedValue(page([lead({ needsReply: true })]))
-    renderPage()
-    await waitFor(() => expect(screen.getByText(/requiere respuesta/i)).toBeInTheDocument())
-  })
-
-  it('muestra botón Marcar como atendido con leads.clear_needs_reply', async () => {
-    setUser(['leads.read', 'leads.clear_needs_reply'])
-    vi.mocked(leadsApi.fetchLeads).mockResolvedValue(page([lead({ needsReply: true })]))
-    renderPage()
-    const btn = await screen.findByRole('button', { name: /marcar como atendido/i })
-    await userEvent.click(btn)
-    await waitFor(() => expect(leadsApi.clearNeedsReply).toHaveBeenCalledWith('l1'))
-  })
-
-  it('sin leads.clear_needs_reply no muestra el botón aunque needsReply sea true', async () => {
+  it('needsReply true → muestra "Requiere respuesta"', async () => {
     setUser(['leads.read'])
     vi.mocked(leadsApi.fetchLeads).mockResolvedValue(page([lead({ needsReply: true })]))
     renderPage()
