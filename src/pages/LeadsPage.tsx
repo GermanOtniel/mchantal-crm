@@ -17,11 +17,11 @@ import {
 } from '@/components/ui/table'
 
 const STATUS_LABELS: Record<string, string> = {
-  new: 'new',
-  in_progress: 'in_progress',
-  on_hold: 'on_hold',
-  qualified: 'qualified',
-  disqualified: 'disqualified',
+  new: 'Nuevo',
+  in_progress: 'En progreso',
+  on_hold: 'En espera',
+  qualified: 'Calificado',
+  disqualified: 'Descartado',
 }
 
 const Q_MIN_CHARS = 6
@@ -265,7 +265,7 @@ export function LeadsPage() {
                         )}
                       </div>
                     ) : (
-                      <span className="text-xs text-text-muted">—</span>
+                      <Badge className="bg-success/10 text-success">Respondido</Badge>
                     )}
                   </TableCell>
                   <TableCell className="text-text-muted">{new Date(l.enrolledAt).toLocaleDateString()}</TableCell>

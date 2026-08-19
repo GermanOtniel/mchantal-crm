@@ -61,7 +61,7 @@ export function LeadAttendPage() {
         <div className="flex h-full min-h-0 flex-col gap-4">
           <div className="flex min-h-0 flex-1 flex-col rounded-lg border border-surface-border bg-surface-card">
             <div className="border-b border-surface-border px-4 py-2 text-xs font-semibold uppercase tracking-wide text-text-muted">
-              Respuestas
+              RESPUESTAS DEL FLUJO AUTOMATICO
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto px-4 py-2">
               <LeadQASummary items={lead.answers} />

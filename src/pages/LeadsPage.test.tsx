@@ -100,8 +100,22 @@ describe('LeadsPage — render de filas', () => {
     renderPage()
     await waitFor(() => expect(screen.getByText('MC-ABC')).toBeInTheDocument())
     expect(screen.getByText('Demo')).toBeInTheDocument()
-    expect(screen.getByText('new')).toBeInTheDocument()
+    expect(screen.getByText('Nuevo')).toBeInTheDocument()
     expect(screen.getByText('Pepe')).toBeInTheDocument()
+  })
+
+  it('estatus in_progress → muestra "En progreso"', async () => {
+    setUser(['leads.read'])
+    vi.mocked(leadsApi.fetchLeads).mockResolvedValue(page([lead({ status: 'in_progress' })]))
+    renderPage()
+    await waitFor(() => expect(screen.getByText('En progreso')).toBeInTheDocument())
+  })
+
+  it('needsReply false → muestra "Respondido"', async () => {
+    setUser(['leads.read'])
+    vi.mocked(leadsApi.fetchLeads).mockResolvedValue(page([lead({ needsReply: false })]))
+    renderPage()
+    await waitFor(() => expect(screen.getByText('Respondido')).toBeInTheDocument())
   })
 
   it('estado vacío cuando no hay leads', async () => {

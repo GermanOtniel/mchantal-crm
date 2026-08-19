@@ -92,6 +92,8 @@ describe('LeadAttendPage', () => {
     setUser(['leads.attend'])
     renderPage()
     await waitFor(() => expect(screen.getByText('MC-ABC')).toBeInTheDocument())
+    // Q&A panel header
+    expect(screen.getByText('RESPUESTAS DEL FLUJO AUTOMATICO')).toBeInTheDocument()
     // Q&A
     expect(screen.getByText('¿Estado?')).toBeInTheDocument()
     expect(screen.getByText('Jalisco')).toBeInTheDocument()
