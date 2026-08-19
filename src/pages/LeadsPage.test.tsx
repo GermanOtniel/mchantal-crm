@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -44,6 +44,7 @@ function renderPage(initialRoute = '/leads') {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.useRealTimers()
   useAuthStore.setState({ user: null })
   vi.mocked(leadsApi.fetchLeads).mockResolvedValue(page([lead()]))
   vi.mocked(leadsApi.fetchLeadFilterOptions).mockResolvedValue(filterOpts)
@@ -57,24 +58,21 @@ function setUser(perms: string[]) {
 }
 
 describe('LeadsPage — filtros por permiso', () => {
-  it('admin ve filtros campaña, estatus, ejecutivo y búsqueda', async () => {
-    setUser(['leads.read', 'leads.read.all', 'leads.filter.campaign', 'leads.filter.status', 'leads.filter.executive'])
+  it('admin ve filtros campaña, estatus, asignación y búsqueda', async () => {
+    setUser(['leads.read', 'leads.read.all', 'leads.filter.campaign', 'leads.filter.status', 'leads.filter.assignment'])
     renderPage()
     await waitFor(() => expect(screen.getByText('MC-ABC')).toBeInTheDocument())
     expect(screen.getByLabelText(/campaña/i)).toBeInTheDocument()
     expect(screen.getByLabelText(/estatus/i)).toBeInTheDocument()
-    expect(screen.getByLabelText(/ejecutivo/i)).toBeInTheDocument()
-    expect(screen.getByPlaceholderText(/folio o id/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/asignación/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/buscar/i)).toBeInTheDocument()
   })
 
-  it('ejecutivo (sin read.all) sólo ve filtro campaña + búsqueda, no estatus ni ejecutivo', async () => {
-    setUser(['leads.read', 'leads.filter.campaign'])
+  it('sin leads.filter.assignment no ve filtro asignación', async () => {
+    setUser(['leads.read', 'leads.read.all', 'leads.filter.campaign'])
     renderPage()
     await waitFor(() => expect(screen.getByText('MC-ABC')).toBeInTheDocument())
-    expect(screen.getByLabelText(/campaña/i)).toBeInTheDocument()
-    expect(screen.queryByLabelText(/estatus/i)).not.toBeInTheDocument()
-    expect(screen.queryByLabelText(/ejecutivo/i)).not.toBeInTheDocument()
-    expect(screen.getByPlaceholderText(/folio o id/i)).toBeInTheDocument()
+    expect(screen.queryByLabelText(/asignación/i)).not.toBeInTheDocument()
   })
 
   it('sin leads.filter.campaign no ve filtro campaña', async () => {
@@ -82,6 +80,17 @@ describe('LeadsPage — filtros por permiso', () => {
     renderPage()
     await waitFor(() => expect(screen.getByText('MC-ABC')).toBeInTheDocument())
     expect(screen.queryByLabelText(/campaña/i)).not.toBeInTheDocument()
+  })
+
+  it('filtro asignación incluye opción Sin asignar y ejecutivos activos', async () => {
+    setUser(['leads.read', 'leads.read.all', 'leads.filter.assignment'])
+    renderPage()
+    await waitFor(() => expect(screen.getByText('MC-ABC')).toBeInTheDocument())
+    const select = screen.getByLabelText(/asignación/i) as HTMLSelectElement
+    const opts = Array.from(select.options).map((o) => o.value)
+    expect(opts).toContain('')
+    expect(opts).toContain('unassigned')
+    expect(opts).toContain('user:u1')
   })
 })
 
@@ -129,10 +138,14 @@ describe('LeadsPage — needsReply y Marcar como atendido', () => {
   })
 })
 
-describe('LeadsPage — menú Acciones', () => {
-  it('botón Atender navega a /leads/:id/attend', async () => {
+describe('LeadsPage — menú Acciones (tres puntitos)', () => {
+  it('botón Acciones abre menú con opción Atender que enlaza a /leads/:id/attend', async () => {
     setUser(['leads.read'])
     renderPage()
+    await waitFor(() => expect(screen.getByText('MC-ABC')).toBeInTheDocument())
+    // Inicialmente el link Atender no está visible
+    expect(screen.queryByRole('link', { name: /atender/i })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /acciones/i }))
     const link = await screen.findByRole('link', { name: /atender/i })
     expect(link).toHaveAttribute('href', '/leads/l1/attend')
   })
@@ -153,5 +166,34 @@ describe('LeadsPage — URL sync', () => {
     setUser(['leads.read', 'leads.filter.campaign'])
     renderPage('/leads?campaignId=c2&status=new&page=1')
     await waitFor(() => expect(leadsApi.fetchLeads).toHaveBeenCalledWith(expect.objectContaining({ campaignId: 'c2' })))
+  })
+})
+
+describe('LeadsPage — búsqueda por folio (debounce + mín. 6)', () => {
+  it('no envía q con menos de 6 caracteres', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    setUser(['leads.read'])
+    renderPage()
+    await waitFor(() => expect(leadsApi.fetchLeads).toHaveBeenCalled())
+    vi.mocked(leadsApi.fetchLeads).mockClear()
+    const input = screen.getByLabelText(/buscar/i)
+    await userEvent.type(input, 'MC', { delay: null })
+    act(() => { vi.advanceTimersByTime(500) })
+    // q='MC' (<6) no debe disparar request con q
+    expect(leadsApi.fetchLeads).not.toHaveBeenCalled()
+    vi.useRealTimers()
+  })
+
+  it('envía q después de 6 caracteres (tras debounce)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    setUser(['leads.read'])
+    renderPage()
+    await waitFor(() => expect(leadsApi.fetchLeads).toHaveBeenCalled())
+    vi.mocked(leadsApi.fetchLeads).mockClear()
+    const input = screen.getByLabelText(/buscar/i)
+    await userEvent.type(input, 'MC-ABCDEF', { delay: null })
+    act(() => { vi.advanceTimersByTime(500) })
+    await waitFor(() => expect(leadsApi.fetchLeads).toHaveBeenCalledWith(expect.objectContaining({ q: 'MC-ABCDEF' })))
+    vi.useRealTimers()
   })
 })

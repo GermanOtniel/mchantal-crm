@@ -34,7 +34,7 @@ export type FetchLeadsParams = {
   page?: number
   campaignId?: string
   status?: string
-  executiveId?: string
+  assignment?: string
   q?: string
 }
 
@@ -44,7 +44,7 @@ export async function fetchLeads(params: FetchLeadsParams = {}): Promise<LeadsPa
       page: params.page,
       campaignId: params.campaignId,
       status: params.status,
-      executiveId: params.executiveId,
+      assignment: params.assignment,
       q: params.q,
     },
   })

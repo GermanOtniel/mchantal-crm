@@ -19,8 +19,8 @@ describe('leads api client', () => {
     vi.mocked(api.get).mockResolvedValue({
       data: { items: [{ id: 'l1' }], page: 2, pageSize: 50, total: 60, totalPages: 2 },
     } as never)
-    const res = await leadsApi.fetchLeads({ page: 2, campaignId: 'c1', status: 'new', q: 'MC' })
-    expect(api.get).toHaveBeenCalledWith('/v1/leads', { params: { page: 2, campaignId: 'c1', status: 'new', executiveId: undefined, q: 'MC' } })
+    const res = await leadsApi.fetchLeads({ page: 2, campaignId: 'c1', status: 'new', assignment: 'unassigned', q: 'MC' })
+    expect(api.get).toHaveBeenCalledWith('/v1/leads', { params: { page: 2, campaignId: 'c1', status: 'new', assignment: 'unassigned', q: 'MC' } })
     expect(res).toEqual({ items: [{ id: 'l1' }], page: 2, pageSize: 50, total: 60, totalPages: 2 })
   })
 
