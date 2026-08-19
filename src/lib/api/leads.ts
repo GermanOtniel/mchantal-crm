@@ -59,3 +59,53 @@ export async function fetchLeadFilterOptions(): Promise<LeadFilterOptions> {
 export async function clearNeedsReply(leadId: string): Promise<void> {
   await api.post(`/v1/leads/${leadId}/clear-needs-reply`)
 }
+
+export type LeadQAItem = { storeAs: string; prompt: string; value: string }
+export type LeadDetail = {
+  id: string
+  folio: string | null
+  campaignId: string
+  campaignName: string
+  contact: { name: string | null; waId: string }
+  status: string
+  assignedExecutive: { id: string; fullName: string } | null
+  needsReply: boolean
+  enrolledAt: string
+  flowState: 'active' | 'paused' | 'completed' | null
+  conversationId: string | null
+  answers: LeadQAItem[]
+}
+export type LeadEvent = {
+  id: string
+  leadId: string
+  type: 'status_change' | 'reassignment' | 'needs_reply_cleared' | 'enrolled' | 'message_milestone'
+  fromValue: string | null
+  toValue: string | null
+  reason: string | null
+  milestoneKind: string | null
+  actorUserId: string | null
+  createdAt: string
+}
+export type LeadExecutive = { userId: string; fullName: string; activeLeads: number }
+
+export async function fetchLead(id: string): Promise<LeadDetail> {
+  const { data } = await api.get<LeadDetail>(`/v1/leads/${id}`)
+  return data
+}
+export async function fetchLeadTimeline(id: string): Promise<LeadEvent[]> {
+  const { data } = await api.get<{ items: LeadEvent[] }>(`/v1/leads/${id}/timeline`)
+  return data.items
+}
+export async function reassignLead(id: string, input: { assigneeUserId: string | null; reason: string }): Promise<void> {
+  await api.post(`/v1/leads/${id}/reassign`, input)
+}
+export async function changeLeadStatus(id: string, input: { status: string; reason: string }): Promise<void> {
+  await api.post(`/v1/leads/${id}/status`, input)
+}
+export async function resumeLeadFlow(id: string): Promise<void> {
+  await api.post(`/v1/leads/${id}/resume-flow`)
+}
+export async function fetchLeadExecutives(id: string): Promise<LeadExecutive[]> {
+  const { data } = await api.get<{ items: LeadExecutive[] }>(`/v1/leads/${id}/executives`)
+  return data.items
+}
