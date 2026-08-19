@@ -35,6 +35,8 @@ function AssignmentBadge({ mode, name }: { mode: string | null; name: string | n
 
 function RowActions({ leadId }: { leadId: string }) {
   const [open, setOpen] = useState(false)
+  const canAttend = usePermission(PERMISSIONS.LEADS_ATTEND)
+  if (!canAttend) return null
   return (
     <div className="relative inline-block">
       <button

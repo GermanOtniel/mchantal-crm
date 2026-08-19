@@ -140,7 +140,7 @@ describe('LeadsPage — needsReply y Marcar como atendido', () => {
 
 describe('LeadsPage — menú Acciones (tres puntitos)', () => {
   it('botón Acciones abre menú con opción Atender que enlaza a /leads/:id/attend', async () => {
-    setUser(['leads.read'])
+    setUser(['leads.read', 'leads.attend'])
     renderPage()
     await waitFor(() => expect(screen.getByText('MC-ABC')).toBeInTheDocument())
     // Inicialmente el link Atender no está visible
@@ -148,6 +148,14 @@ describe('LeadsPage — menú Acciones (tres puntitos)', () => {
     await userEvent.click(screen.getByRole('button', { name: /acciones/i }))
     const link = await screen.findByRole('link', { name: /atender/i })
     expect(link).toHaveAttribute('href', '/leads/l1/attend')
+  })
+
+  it('sin leads.attend no muestra el botón Acciones ni el link Atender', async () => {
+    setUser(['leads.read'])
+    renderPage()
+    await waitFor(() => expect(screen.getByText('MC-ABC')).toBeInTheDocument())
+    expect(screen.queryByRole('button', { name: /acciones/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /atender/i })).not.toBeInTheDocument()
   })
 })
 
