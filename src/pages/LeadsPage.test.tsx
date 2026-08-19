@@ -170,6 +170,18 @@ describe('LeadsPage — URL sync', () => {
 })
 
 describe('LeadsPage — búsqueda por folio (debounce + mín. 6)', () => {
+  it('no borra el input al escribir menos de 6 caracteres (regresión debounce)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    setUser(['leads.read'])
+    renderPage()
+    await waitFor(() => expect(leadsApi.fetchLeads).toHaveBeenCalled())
+    const input = screen.getByLabelText(/buscar/i) as HTMLInputElement
+    await userEvent.type(input, 'MC', { delay: null })
+    act(() => { vi.advanceTimersByTime(500) })
+    expect(input.value).toBe('MC')
+    vi.useRealTimers()
+  })
+
   it('no envía q con menos de 6 caracteres', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     setUser(['leads.read'])

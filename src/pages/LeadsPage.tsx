@@ -94,12 +94,6 @@ export function LeadsPage() {
     )
   }, [qDebounced, setSearchParams])
 
-  // Sincroniza el input si la URL cambia externamente (back/forward, limpiar filtros).
-  useEffect(() => {
-    const urlQ = searchParams.get('q') ?? ''
-    if (qInput === qDebounced && urlQ !== qInput) setQInput(urlQ)
-  }, [searchParams, qInput, qDebounced])
-
   const params = useMemo(() => {
     const rawQ = searchParams.get('q') ?? ''
     return {
