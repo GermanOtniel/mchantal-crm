@@ -9,8 +9,30 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 
+const STATUS_LABELS: Record<string, string> = {
+  new: 'Nuevo',
+  in_progress: 'En progreso',
+  on_hold: 'En espera',
+  qualified: 'Calificado',
+  disqualified: 'Descartado',
+}
+
 interface LeadTimelineProps {
   events: LeadEvent[]
+}
+
+function transitionText(event: LeadEvent): string | null {
+  if (event.type === 'reassignment') {
+    const from = event.fromValue ?? 'Sin asignar'
+    const to = event.toValue ?? 'Sin asignar'
+    return `${from} → ${to}`
+  }
+  if (event.type === 'status_change') {
+    const from = (event.fromValue && STATUS_LABELS[event.fromValue]) ?? event.fromValue ?? ''
+    const to = (event.toValue && STATUS_LABELS[event.toValue]) ?? event.toValue ?? ''
+    return `${from} → ${to}`
+  }
+  return null
 }
 
 type EventMeta = {
@@ -54,8 +76,7 @@ export function LeadTimeline({ events }: LeadTimelineProps) {
     <ol className="flex flex-col">
       {events.map((event, idx) => {
         const { title, Icon } = metaFor(event)
-        const showTransition =
-          event.fromValue != null || event.toValue != null
+        const transition = transitionText(event)
         const isLast = idx === events.length - 1
 
         return (
@@ -85,12 +106,8 @@ export function LeadTimeline({ events }: LeadTimelineProps) {
                   {formatRelativeTime(event.createdAt)}
                 </time>
               </div>
-              {showTransition && (
-                <div className="mt-0.5 text-xs text-text-base">
-                  {[event.fromValue, event.toValue]
-                    .filter((v) => v != null && v !== '')
-                    .join(' → ') || '—'}
-                </div>
+              {transition && (
+                <div className="mt-0.5 text-xs text-text-base">{transition}</div>
               )}
               {event.reason && (
                 <div className="mt-0.5 text-xs text-text-muted">
