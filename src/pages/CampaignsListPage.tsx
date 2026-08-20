@@ -43,6 +43,7 @@ export function CampaignsListPage() {
             <TableRow>
               <TableHead>Nombre</TableHead>
               <TableHead>Slug público</TableHead>
+              <TableHead>Plataformas</TableHead>
               <TableHead>Creada</TableHead>
             </TableRow>
           </TableHeader>
@@ -56,6 +57,10 @@ export function CampaignsListPage() {
                 <TableCell className="font-medium text-text-base">{c.name}</TableCell>
                 <TableCell className="text-text-muted">
                   <code>/go/{c.slug}</code>
+                </TableCell>
+                <TableCell className="text-text-muted">
+                  <span className="tabular-nums">{c.origins.length}</span>
+                  {c.origins[0] && <span className="ml-2">{c.origins[0]}</span>}
                 </TableCell>
                 <TableCell className="text-text-muted">
                   {new Date(c.createdAt).toLocaleDateString()}
