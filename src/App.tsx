@@ -7,6 +7,8 @@ import { LoginPage } from '@/pages/LoginPage'
 import { RegisterPage } from '@/pages/RegisterPage'
 import { ResetPasswordPage } from '@/pages/ResetPasswordPage'
 import { LeadCapturePage } from '@/pages/LeadCapturePage'
+import { AnalyticsPage } from '@/pages/AnalyticsPage'
+import { CampaignAnalyticsPage } from '@/pages/CampaignAnalyticsPage'
 import { CampaignsListPage } from '@/pages/CampaignsListPage'
 import { CampaignFormPage } from '@/pages/CampaignFormPage'
 import { DictionariesPage } from '@/pages/DictionariesPage'
@@ -35,6 +37,9 @@ function FallbackRoute() {
 function HomeRedirect() {
   const permissions = useAuthStore((s) => s.user?.permissions ?? [])
 
+  if (hasPermission(permissions, PERMISSIONS.LEADS_READ_ALL)) {
+    return <Navigate to="/analytics" replace />
+  }
   if (hasPermission(permissions, PERMISSIONS.CAMPAIGNS_MANAGE)) {
     return <Navigate to="/campaigns" replace />
   }
@@ -71,6 +76,22 @@ export default function App() {
       >
         <Route index element={<HomeRedirect />} />
         <Route path="dashboard" element={<HomeRedirect />} />
+        <Route
+          path="analytics"
+          element={
+            <RequirePermission permission={PERMISSIONS.LEADS_READ_ALL}>
+              <AnalyticsPage />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="analytics/campaigns/:id"
+          element={
+            <RequirePermission permission={PERMISSIONS.LEADS_READ_ALL}>
+              <CampaignAnalyticsPage />
+            </RequirePermission>
+          }
+        />
         <Route
           path="leads"
           element={
