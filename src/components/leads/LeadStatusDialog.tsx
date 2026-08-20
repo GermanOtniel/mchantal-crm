@@ -14,14 +14,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Label } from '@/components/ui/label'
 import { changeLeadStatus } from '@/lib/api/leads'
 import { getApiErrorMessage } from '@/lib/api/auth'
-
-const STATUS_LABELS: Record<string, string> = {
-  new: 'Nuevo',
-  in_progress: 'En progreso',
-  on_hold: 'En espera',
-  qualified: 'Calificado',
-  disqualified: 'Descartado',
-}
+import { STATUS_LABELS } from '@/lib/leads/statusLabels'
 
 const ALL_STATUSES = ['new', 'in_progress', 'on_hold', 'qualified', 'disqualified']
 

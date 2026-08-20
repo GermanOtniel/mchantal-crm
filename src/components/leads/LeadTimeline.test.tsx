@@ -107,6 +107,11 @@ describe('LeadTimeline', () => {
     expect(screen.queryByText(/→/)).not.toBeInTheDocument()
   })
 
+  it('tipo de evento desconocido renderiza "Evento" sin caer', () => {
+    render(<LeadTimeline events={[base({ type: 'unknown_xyz' as LeadEvent['type'] })]} />)
+    expect(screen.getByText('Evento')).toBeInTheDocument()
+  })
+
   it('renderiza múltiples eventos en el orden dado (más reciente primero)', () => {
     render(
       <LeadTimeline

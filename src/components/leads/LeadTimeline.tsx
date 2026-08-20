@@ -1,5 +1,6 @@
 import type { LeadEvent } from '@/lib/api/leads'
 import { formatRelativeTime } from '@/lib/formatRelativeTime'
+import { STATUS_LABELS } from '@/lib/leads/statusLabels'
 import {
   ArrowRightLeft,
   CheckCheck,
@@ -8,14 +9,6 @@ import {
   UserPlus,
   type LucideIcon,
 } from 'lucide-react'
-
-const STATUS_LABELS: Record<string, string> = {
-  new: 'Nuevo',
-  in_progress: 'En progreso',
-  on_hold: 'En espera',
-  qualified: 'Calificado',
-  disqualified: 'Descartado',
-}
 
 interface LeadTimelineProps {
   events: LeadEvent[]
@@ -52,6 +45,8 @@ function metaFor(event: LeadEvent): EventMeta {
       return { title: 'Inscrito', Icon: UserPlus }
     case 'message_milestone':
       return { title: 'Mensaje', Icon: MessageSquare }
+    default:
+      return { title: 'Evento', Icon: MessageSquare }
   }
 }
 

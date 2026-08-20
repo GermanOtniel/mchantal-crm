@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { LeadAttendHeader } from './LeadAttendHeader'
 import * as leadsApi from '@/lib/api/leads'
+import { getApiErrorMessage } from '@/lib/api/auth'
 import { useAuthStore } from '@/store/authStore'
 import type { LeadDetail } from '@/lib/api/leads'
 
@@ -83,7 +84,7 @@ describe('LeadAttendHeader', () => {
     expect(screen.getByText('MC-ABC')).toBeInTheDocument()
     expect(screen.getByText(/Juan Pérez/)).toBeInTheDocument()
     expect(screen.getByText('Demo')).toBeInTheDocument()
-    expect(screen.getByText('new')).toBeInTheDocument()
+    expect(screen.getByText('Nuevo')).toBeInTheDocument()
     expect(screen.getByText('Pepe Grillo')).toBeInTheDocument()
     expect(screen.getByText(/Requiere respuesta/i)).toBeInTheDocument()
     // enrolledAt formateado con toLocaleDateString (formato locale-dependiente en jsdom)
@@ -163,5 +164,27 @@ describe('LeadAttendHeader', () => {
     expect(
       screen.queryByRole('button', { name: /reanudar flujo/i }),
     ).not.toBeInTheDocument()
+  })
+
+  it('un error en clearNeedsReply muestra toast.error', async () => {
+    setUser(ALL_PERMS)
+    vi.mocked(leadsApi.clearNeedsReply).mockRejectedValueOnce(new Error('boom'))
+    const user = userEvent.setup()
+    renderHeader()
+    await user.click(screen.getByRole('button', { name: /marcar como atendido/i }))
+    await waitFor(() =>
+      expect(getApiErrorMessage).toHaveBeenCalledWith(expect.any(Error), 'No se pudo marcar como atendido.'),
+    )
+  })
+
+  it('un error en resumeLeadFlow muestra toast.error', async () => {
+    setUser(ALL_PERMS)
+    vi.mocked(leadsApi.resumeLeadFlow).mockRejectedValueOnce(new Error('boom'))
+    const user = userEvent.setup()
+    renderHeader()
+    await user.click(screen.getByRole('button', { name: /reanudar flujo/i }))
+    await waitFor(() =>
+      expect(getApiErrorMessage).toHaveBeenCalledWith(expect.any(Error), 'No se pudo reanudar el flujo.'),
+    )
   })
 })

@@ -8,6 +8,8 @@ import { LeadStatusDialog } from './LeadStatusDialog'
 import { usePermission } from '@/hooks/usePermission'
 import { PERMISSIONS } from '@/lib/rbac/permissions'
 import { clearNeedsReply, resumeLeadFlow, type LeadDetail } from '@/lib/api/leads'
+import { getApiErrorMessage } from '@/lib/api/auth'
+import { STATUS_LABELS } from '@/lib/leads/statusLabels'
 
 interface LeadAttendHeaderProps {
   lead: LeadDetail
@@ -30,8 +32,11 @@ export function LeadAttendHeader({ lead, onMutated }: LeadAttendHeaderProps) {
       toast.success('Marcado como atendido')
       void queryClient.invalidateQueries({ queryKey: ['lead', lead.id] })
       void queryClient.invalidateQueries({ queryKey: ['leads'] })
+      void queryClient.invalidateQueries({ queryKey: ['lead-timeline', lead.id] })
       onMutated?.()
     },
+    onError: (error) =>
+      toast.error(getApiErrorMessage(error, 'No se pudo marcar como atendido.')),
   })
 
   const resumeMutation = useMutation({
@@ -42,6 +47,8 @@ export function LeadAttendHeader({ lead, onMutated }: LeadAttendHeaderProps) {
       void queryClient.invalidateQueries({ queryKey: ['lead-timeline', lead.id] })
       onMutated?.()
     },
+    onError: (error) =>
+      toast.error(getApiErrorMessage(error, 'No se pudo reanudar el flujo.')),
   })
 
   return (
@@ -60,7 +67,7 @@ export function LeadAttendHeader({ lead, onMutated }: LeadAttendHeaderProps) {
           <span className="text-text-base">{lead.campaignName}</span>
         </Info>
         <Info label="Estatus">
-          <Badge variant="outline">{lead.status}</Badge>
+          <Badge variant="outline">{STATUS_LABELS[lead.status] ?? lead.status}</Badge>
         </Info>
         <Info label="Asignación">
           <span className="text-text-base">

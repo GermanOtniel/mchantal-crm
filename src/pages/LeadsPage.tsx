@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { useSearchParams } from 'react-router-dom'
+import { useSearchParams, Link } from 'react-router-dom'
 import { Loader2, Inbox, MoreHorizontal } from 'lucide-react'
 import { fetchLeads, fetchLeadFilterOptions } from '@/lib/api/leads'
 import { usePermission } from '@/hooks/usePermission'
@@ -15,14 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-
-const STATUS_LABELS: Record<string, string> = {
-  new: 'Nuevo',
-  in_progress: 'En progreso',
-  on_hold: 'En espera',
-  qualified: 'Calificado',
-  disqualified: 'Descartado',
-}
+import { STATUS_LABELS } from '@/lib/leads/statusLabels'
 
 const Q_MIN_CHARS = 6
 const Q_DEBOUNCE_MS = 400
@@ -91,13 +84,13 @@ function RowActions({ leadId }: { leadId: string }) {
             style={{ top: pos.top, left: pos.left }}
             className="fixed z-50 w-40 rounded border border-surface-border bg-surface-card shadow"
           >
-            <a
-              href={`/leads/${leadId}/attend`}
+            <Link
+              to={`/leads/${leadId}/attend`}
               className="block px-3 py-2 text-sm text-text-base hover:bg-surface-card"
               onClick={() => setOpen(false)}
             >
               Atender
-            </a>
+            </Link>
           </div>
         </>
       )}

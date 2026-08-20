@@ -8,6 +8,11 @@ interface LeadChatProps {
   leadId: string
 }
 
+interface ChatContentProps {
+  conversationId: string
+  leadId: string
+}
+
 export function LeadChat({ conversationId, leadId }: LeadChatProps) {
   if (conversationId == null) {
     return (
@@ -22,7 +27,7 @@ export function LeadChat({ conversationId, leadId }: LeadChatProps) {
   return <ChatContent conversationId={conversationId} leadId={leadId} />
 }
 
-function ChatContent({ conversationId, leadId }: LeadChatProps) {
+function ChatContent({ conversationId, leadId }: ChatContentProps) {
   const q = useMessages(conversationId)
   const messages = q.data
     ? q.data.pages.flatMap((p) => p.items).slice().reverse()
