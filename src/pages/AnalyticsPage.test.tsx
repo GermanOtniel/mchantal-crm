@@ -109,4 +109,11 @@ describe('AnalyticsPage', () => {
     renderPage()
     expect(await screen.findByText('Sin datos', undefined, { timeout: 2000 })).toBeInTheDocument()
   })
+
+  it('no muestra botones de paginación Anterior/Siguiente en la tabla de campañas', async () => {
+    renderPage()
+    await screen.findByText('Todas las campañas')
+    expect(screen.queryByRole('button', { name: /Anterior/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Siguiente/ })).not.toBeInTheDocument()
+  })
 })

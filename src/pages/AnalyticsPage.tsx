@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
-import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -92,7 +91,6 @@ export function AnalyticsPage() {
   const [from, setFrom] = useState(initialRange.from)
   const [to, setTo] = useState(initialRange.to)
   const [topN, setTopN] = useState(10)
-  const [page, setPage] = useState(1)
 
   const kpisQuery = useQuery({ queryKey: ['analytics', 'kpis'], queryFn: fetchOverviewKpis })
   const chartsQuery = useQuery({
@@ -100,8 +98,8 @@ export function AnalyticsPage() {
     queryFn: () => fetchOverviewCharts({ from, to, topN }),
   })
   const tableQuery = useQuery({
-    queryKey: ['analytics', 'campaigns-table', from, to, page],
-    queryFn: () => fetchCampaignsTable({ from, to, page, limit: 25 }),
+    queryKey: ['analytics', 'campaigns-table', from, to],
+    queryFn: () => fetchCampaignsTable({ from, to, limit: 100 }),
   })
 
   const originData = chartsQuery.data?.origins ?? []
@@ -139,10 +137,7 @@ export function AnalyticsPage() {
             id="from"
             type="date"
             value={from}
-            onChange={(e) => {
-              setFrom(e.target.value)
-              setPage(1)
-            }}
+            onChange={(e) => setFrom(e.target.value)}
           />
         </div>
         <div className="space-y-1">
@@ -151,10 +146,7 @@ export function AnalyticsPage() {
             id="to"
             type="date"
             value={to}
-            onChange={(e) => {
-              setTo(e.target.value)
-              setPage(1)
-            }}
+            onChange={(e) => setTo(e.target.value)}
           />
         </div>
         <div className="space-y-1">
@@ -272,14 +264,6 @@ export function AnalyticsPage() {
             )}
           </tbody>
         </table>
-        <div className="flex justify-end gap-2 border-t border-surface-border px-4 py-3">
-          <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>
-            Anterior
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => setPage((p) => p + 1)}>
-            Siguiente
-          </Button>
-        </div>
       </div>
     </div>
   )
