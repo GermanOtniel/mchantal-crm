@@ -25,16 +25,21 @@ const mockCampaign = {
   name: 'Demo',
   entryMessage: 'Hola, mi folio es {{folio}}',
   flowDefinition: validFlow,
+  origins: ['Facebook'],
   createdAt: '2026-01-01T00:00:00Z',
   updatedAt: '2026-01-01T00:00:00Z',
 }
 
-vi.mock('@/lib/api/campaigns', () => ({
-  fetchCampaign: vi.fn(async () => mockCampaign),
-  fetchCampaigns: vi.fn(async () => []),
-  createCampaign: vi.fn(async () => ({ id: 'new1' })),
-  updateCampaign: vi.fn(async () => ({ id: 'c1' })),
-}))
+vi.mock('@/lib/api/campaigns', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/api/campaigns')>()
+  return {
+    ...actual,
+    fetchCampaign: vi.fn(async () => mockCampaign),
+    fetchCampaigns: vi.fn(async () => []),
+    createCampaign: vi.fn(async () => ({ id: 'new1', slug: 'new-camp', name: 'Nueva', entryMessage: 'Hola', flowDefinition: { nodes: {} }, origins: [] })),
+    updateCampaign: vi.fn(async () => ({ id: 'c1' })),
+  }
+})
 
 function renderEdit() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -82,5 +87,26 @@ describe('CampaignFormPage — guardado confiable (anti-bug)', () => {
     fireEvent.change(nameInput, { target: { value: 'Otro nombre' } })
     fireEvent.keyDown(nameInput, { key: 'Enter', code: 'Enter' })
     expect(campaignsApi.updateCampaign).not.toHaveBeenCalled()
+  })
+})
+
+describe('CampaignFormPage — orígenes/plataformas', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('hidrata plataformas y muestra la URL de captura por plataforma en edit', async () => {
+    renderEdit()
+    // La URL con el parámetro origin aparece (prueba hidratación de origins + slug)
+    await waitFor(() => expect(screen.getByText(/\/go\/demo\?origin=Facebook/)).toBeInTheDocument())
+  })
+
+  it('incluye origins en el payload al guardar', async () => {
+    renderEdit()
+    await waitFor(() => expect(screen.getByRole('button', { name: /Guardar cambios/ })).toBeInTheDocument())
+    fireEvent.click(screen.getByRole('button', { name: /Guardar cambios/ }))
+    await waitFor(() => expect(campaignsApi.updateCampaign).toHaveBeenCalledTimes(1))
+    const [, payload] = (campaignsApi.updateCampaign as unknown as ReturnType<typeof vi.fn>).mock.calls[0]
+    expect(payload.origins).toEqual(['Facebook'])
   })
 })
