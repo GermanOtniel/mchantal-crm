@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { Loader2, MessageCircle, AlertCircle } from 'lucide-react'
 import { createPublicLeadCapture } from '@/lib/api/public'
 
@@ -7,6 +7,7 @@ type Status = 'loading' | 'redirecting' | 'error'
 
 export function LeadCapturePage() {
   const { slug } = useParams<{ slug: string }>()
+  const [searchParams] = useSearchParams()
   const [status, setStatus] = useState<Status>('loading')
   const [errorMsg, setErrorMsg] = useState('')
 
@@ -17,7 +18,8 @@ export function LeadCapturePage() {
       return
     }
     let cancelled = false
-    createPublicLeadCapture(slug)
+    const origin = searchParams.get('origin') ?? undefined
+    createPublicLeadCapture(slug, origin)
       .then(({ redirectUrl }) => {
         if (cancelled) return
         setStatus('redirecting')
@@ -36,7 +38,7 @@ export function LeadCapturePage() {
     return () => {
       cancelled = true
     }
-  }, [slug])
+  }, [slug, searchParams])
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-surface-bg px-6 text-center">

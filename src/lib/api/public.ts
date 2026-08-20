@@ -9,7 +9,13 @@ export const publicApi = axios.create({
 
 export type LeadCaptureResponse = { folio: string; redirectUrl: string }
 
-export async function createPublicLeadCapture(slug: string): Promise<LeadCaptureResponse> {
-  const { data } = await publicApi.post<LeadCaptureResponse>('/v1/public/lead-captures', { slug })
+export async function createPublicLeadCapture(
+  slug: string,
+  origin?: string,
+): Promise<LeadCaptureResponse> {
+  const { data } = await publicApi.post<LeadCaptureResponse>('/v1/public/lead-captures', {
+    slug,
+    origin,
+  })
   return data
 }
