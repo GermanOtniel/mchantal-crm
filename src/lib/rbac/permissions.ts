@@ -14,6 +14,7 @@ export const PERMISSIONS = {
   LEADS_ATTEND: 'leads.attend',
   LEADS_REASSIGN: 'leads.reassign',
   LEADS_CHANGE_STATUS: 'leads.change_status',
+  ANALYTICS_READ: 'analytics.read',
 } as const
 
 export type PermissionKey = (typeof PERMISSIONS)[keyof typeof PERMISSIONS]

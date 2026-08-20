@@ -37,7 +37,7 @@ function FallbackRoute() {
 function HomeRedirect() {
   const permissions = useAuthStore((s) => s.user?.permissions ?? [])
 
-  if (hasPermission(permissions, PERMISSIONS.LEADS_READ_ALL)) {
+  if (hasPermission(permissions, PERMISSIONS.ANALYTICS_READ)) {
     return <Navigate to="/analytics" replace />
   }
   if (hasPermission(permissions, PERMISSIONS.CAMPAIGNS_MANAGE)) {
@@ -79,7 +79,7 @@ export default function App() {
         <Route
           path="analytics"
           element={
-            <RequirePermission permission={PERMISSIONS.LEADS_READ_ALL}>
+            <RequirePermission permission={PERMISSIONS.ANALYTICS_READ}>
               <AnalyticsPage />
             </RequirePermission>
           }
@@ -87,7 +87,7 @@ export default function App() {
         <Route
           path="analytics/campaigns/:id"
           element={
-            <RequirePermission permission={PERMISSIONS.LEADS_READ_ALL}>
+            <RequirePermission permission={PERMISSIONS.ANALYTICS_READ}>
               <CampaignAnalyticsPage />
             </RequirePermission>
           }

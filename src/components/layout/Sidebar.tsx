@@ -20,7 +20,7 @@ export function Sidebar() {
   const { user, clearSession } = useAuthStore()
   const navigate = useNavigate()
 
-  const canAnalytics = usePermission(PERMISSIONS.LEADS_READ_ALL)
+  const canAnalytics = usePermission(PERMISSIONS.ANALYTICS_READ)
   const canCampaigns = usePermission(PERMISSIONS.CAMPAIGNS_MANAGE)
   const canLeads = usePermission(PERMISSIONS.LEADS_READ)
   const canDictionaries = usePermission(PERMISSIONS.MATCHER_DICTIONARIES_MANAGE)

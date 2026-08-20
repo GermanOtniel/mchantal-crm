@@ -23,14 +23,14 @@ beforeEach(() => {
 })
 
 describe('Sidebar — entrada Dashboard', () => {
-  it('muestra "Dashboard" cuando el usuario tiene leads.read.all', () => {
-    setUser(['leads.read.all'])
+  it('muestra "Dashboard" cuando el usuario tiene analytics.read', () => {
+    setUser(['analytics.read'])
     renderSidebar()
     expect(screen.getByText('Dashboard')).toBeInTheDocument()
   })
 
-  it('oculta "Dashboard" sin leads.read.all', () => {
-    setUser(['leads.read'])
+  it('oculta "Dashboard" sin analytics.read', () => {
+    setUser(['leads.read', 'leads.read.all'])
     renderSidebar()
     expect(screen.queryByText('Dashboard')).not.toBeInTheDocument()
   })
