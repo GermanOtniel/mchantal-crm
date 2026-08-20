@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -7,8 +7,10 @@ import {
   createCampaign,
   fetchCampaign,
   updateCampaign,
+  buildPlatformUrls,
 } from '@/lib/api/campaigns'
 import { FlowEditor } from '@/components/campaigns/flow/FlowEditor'
+import { PlatformBadgeInput } from '@/components/campaigns/PlatformBadgeInput'
 import {
   validateEntryMessage,
   validateFlowDefinition,
@@ -39,6 +41,7 @@ export function CampaignFormPage() {
   const [name, setName] = useState('')
   const [entryMessage, setEntryMessage] = useState('')
   const [flow, setFlow] = useState<FlowDefinition>({ nodes: {} })
+  const [platforms, setPlatforms] = useState<string[]>([])
   // Inicializar el formulario solo una vez por campaña (un refetch no pisa el estado local).
   const initializedFor = useRef<string | null>(null)
 
@@ -55,6 +58,7 @@ export function CampaignFormPage() {
     setName(campaignQuery.data.name)
     setEntryMessage(campaignQuery.data.entryMessage)
     setFlow((campaignQuery.data.flowDefinition ?? { nodes: {} }) as unknown as FlowDefinition)
+    setPlatforms(campaignQuery.data.origins ?? [])
   }, [isEdit, campaignQuery.data, id])
 
   const createMutation = useMutation({
@@ -80,6 +84,13 @@ export function CampaignFormPage() {
 
   const entryIssues = validateEntryMessage(entryMessage)
 
+  const publicBaseUrl = window.location.origin
+  const campaignSlug = campaignQuery.data?.slug
+  const platformUrls = useMemo(
+    () => (campaignSlug ? buildPlatformUrls(publicBaseUrl, campaignSlug, platforms) : []),
+    [campaignSlug, platforms],
+  )
+
   function onSave() {
     if (entryIssues.length > 0) {
       toast.error(entryIssues[0].message)
@@ -97,10 +108,11 @@ export function CampaignFormPage() {
           name,
           entryMessage,
           flowDefinition: flow as unknown as Record<string, unknown>,
+          origins: platforms,
         },
       })
     } else {
-      createMutation.mutate({ name, entryMessage })
+      createMutation.mutate({ name, entryMessage, origins: platforms })
     }
   }
 
@@ -150,6 +162,53 @@ export function CampaignFormPage() {
           {entryIssues.length > 0 && <p className="text-xs text-destructive">{entryIssues[0].message}</p>}
         </div>
       </Card>
+
+      <Card
+        title="Orígenes / Plataformas"
+        description="Las plataformas donde estará presente la campaña. Cada una genera su propia URL de captura con el parámetro origin."
+      >
+        <div className="space-y-2">
+          <Label htmlFor="platform-origin-input">Plataformas</Label>
+          <PlatformBadgeInput value={platforms} onChange={setPlatforms} inputId="platform-origin-input" />
+          {platforms.length === 0 && (
+            <p className="text-xs text-text-muted">
+              Sin plataformas, la URL de captura no incluye el parámetro origin (los leads quedarán como origen desconocido).
+            </p>
+          )}
+        </div>
+      </Card>
+
+      {isEdit && campaignSlug && (
+        <Card title="URLs de captura" description="Una URL por plataforma. Pégala en la plataforma correspondiente.">
+          <ul className="space-y-2">
+            {platformUrls.length === 0 ? (
+              <li className="text-sm text-text-muted">
+                Sin plataformas, la URL base es:{' '}
+                <code className="text-xs">{`${publicBaseUrl}/go/${campaignSlug}`}</code>
+              </li>
+            ) : (
+              platformUrls.map(({ platform, url }) => (
+                <li key={platform} className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-medium text-text-base">{platform}</span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => navigator.clipboard?.writeText(url)}
+                    >
+                      Copiar
+                    </Button>
+                  </div>
+                  <code className="block w-full break-all rounded-md border border-surface-border bg-surface-muted/20 px-2 py-1 text-xs text-text-base">
+                    {url}
+                  </code>
+                </li>
+              ))
+            )}
+          </ul>
+        </Card>
+      )}
 
       {isEdit && (
         <Card title="Conversación automática" description="Define las preguntas y respuestas que verá el lead. Los cambios se guardan con «Guardar cambios».">

@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, LogOut, Megaphone, BookOpen, Users, Inbox, ShieldCheck, UserCog } from 'lucide-react'
+import { BarChart3, ChevronLeft, ChevronRight, LogOut, Megaphone, BookOpen, Users, Inbox, ShieldCheck, UserCog } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useUIStore } from '@/store/uiStore'
 import { useAuthStore } from '@/store/authStore'
@@ -20,6 +20,7 @@ export function Sidebar() {
   const { user, clearSession } = useAuthStore()
   const navigate = useNavigate()
 
+  const canAnalytics = usePermission(PERMISSIONS.ANALYTICS_READ)
   const canCampaigns = usePermission(PERMISSIONS.CAMPAIGNS_MANAGE)
   const canLeads = usePermission(PERMISSIONS.LEADS_READ)
   const canDictionaries = usePermission(PERMISSIONS.MATCHER_DICTIONARIES_MANAGE)
@@ -65,6 +66,12 @@ export function Sidebar() {
       </div>
 
       <nav className="flex-1 overflow-y-auto py-4 px-2 space-y-1">
+        {canAnalytics && (
+          <NavLink to="/analytics" className={({ isActive }) => itemClass(isActive)}>
+            <BarChart3 size={16} className="shrink-0" />
+            {!sidebarCollapsed && <span>Dashboard</span>}
+          </NavLink>
+        )}
         {canCampaigns && (
           <NavLink to="/campaigns" className={({ isActive }) => itemClass(isActive)}>
             <Megaphone size={16} className="shrink-0" />

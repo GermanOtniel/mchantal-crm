@@ -7,6 +7,7 @@ export type Campaign = {
   name: string
   entryMessage: string
   flowDefinition: Record<string, unknown>
+  origins: string[]
   createdAt: string
   updatedAt: string
 }
@@ -15,11 +16,13 @@ export type CreateCampaignPayload = {
   name: string
   entryMessage: string
   flowDefinition?: Record<string, unknown>
+  origins?: string[]
 }
 export type UpdateCampaignPayload = Partial<{
   name: string
   entryMessage: string
   flowDefinition: Record<string, unknown>
+  origins: string[]
 }>
 
 export async function fetchCampaigns(): Promise<Campaign[]> {
@@ -58,4 +61,29 @@ export const DEFAULT_FLOW: FlowDefinition = {
       onFreeText: 'reprompt',
     },
   },
+}
+
+export const PLATFORM_ORIGIN_PARAM_KEY = 'origin'
+
+/** Construye la URL pública de captura para una campaña con params opcionales. */
+export function buildCampaignUrl(
+  baseUrl: string,
+  slug: string,
+  params: Record<string, string>,
+): string {
+  const url = `${baseUrl.replace(/\/$$/, '')}/go/${encodeURIComponent(slug)}`
+  const qs = new URLSearchParams(params).toString()
+  return qs ? `${url}?${qs}` : url
+}
+
+/** Una URL de captura por plataforma: /go/:slug?origin=<valor>. */
+export function buildPlatformUrls(
+  baseUrl: string,
+  slug: string,
+  platforms: string[],
+): { platform: string; url: string }[] {
+  return platforms.map((platform) => ({
+    platform,
+    url: buildCampaignUrl(baseUrl, slug, { [PLATFORM_ORIGIN_PARAM_KEY]: platform }),
+  }))
 }
