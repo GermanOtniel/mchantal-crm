@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import { Loader2, Inbox, MoreHorizontal } from 'lucide-react'
@@ -35,26 +35,62 @@ function AssignmentBadge({ mode, name }: { mode: string | null; name: string | n
 
 function RowActions({ leadId }: { leadId: string }) {
   const [open, setOpen] = useState(false)
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null)
+  const btnRef = useRef<HTMLButtonElement>(null)
   const canAttend = usePermission(PERMISSIONS.LEADS_ATTEND)
   if (!canAttend) return null
+
+  function toggle() {
+    if (open) {
+      setOpen(false)
+      return
+    }
+    const el = btnRef.current
+    if (!el) return
+    const r = el.getBoundingClientRect()
+    const MENU_W = 160 // w-40 = 10rem = 160px
+    const MENU_H = 44 // altura aproximada del menú (1 ítem)
+    const spaceBelow = window.innerHeight - r.bottom
+    const top = spaceBelow < MENU_H + 16 ? r.top - MENU_H - 4 : r.bottom + 4
+    const left = Math.max(8, r.right - MENU_W)
+    setPos({ top, left })
+    setOpen(true)
+  }
+
+  // Cierra el menú al hacer scroll/resize (el menú es fixed y no se mueve con la tabla).
+  useEffect(() => {
+    if (!open) return
+    const close = () => setOpen(false)
+    window.addEventListener('scroll', close, true)
+    window.addEventListener('resize', close)
+    return () => {
+      window.removeEventListener('scroll', close, true)
+      window.removeEventListener('resize', close)
+    }
+  }, [open])
+
   return (
     <div className="relative inline-block">
       <button
+        ref={btnRef}
         aria-label="Acciones"
-        onClick={() => setOpen((o) => !o)}
+        onClick={toggle}
         className="rounded p-1 text-text-muted hover:bg-surface-card"
       >
         <MoreHorizontal className="size-4" />
       </button>
-      {open && (
+      {open && pos && (
         <>
           <button
-            className="fixed inset-0 z-10 cursor-default"
+            className="fixed inset-0 z-40 cursor-default"
             aria-hidden
             tabIndex={-1}
             onClick={() => setOpen(false)}
           />
-          <div className="absolute right-0 z-20 mt-1 w-40 rounded border border-surface-border bg-surface-card shadow">
+          <div
+            style={{ top: pos.top, left: pos.left }}
+            className="fixed z-50 w-40 rounded border border-surface-border bg-surface-card shadow"
+          >
             <a
               href={`/leads/${leadId}/attend`}
               className="block px-3 py-2 text-sm text-text-base hover:bg-surface-card"
