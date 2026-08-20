@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useSearchParams } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useSearchParams, Link } from 'react-router-dom'
 import { Loader2, Inbox, MoreHorizontal } from 'lucide-react'
-import { fetchLeads, fetchLeadFilterOptions, clearNeedsReply } from '@/lib/api/leads'
+import { fetchLeads, fetchLeadFilterOptions } from '@/lib/api/leads'
 import { usePermission } from '@/hooks/usePermission'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { PERMISSIONS } from '@/lib/rbac/permissions'
@@ -15,51 +15,82 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-
-const STATUS_LABELS: Record<string, string> = {
-  new: 'new',
-  in_progress: 'in_progress',
-  on_hold: 'on_hold',
-  qualified: 'qualified',
-  disqualified: 'disqualified',
-}
+import { STATUS_LABELS } from '@/lib/leads/statusLabels'
 
 const Q_MIN_CHARS = 6
 const Q_DEBOUNCE_MS = 400
 
 function AssignmentBadge({ mode, name }: { mode: string | null; name: string | null }) {
-  if (!mode) return <Badge variant="outline" className="border-surface-border text-text-muted">Sin asignar</Badge>
+  if (name) return <Badge className="bg-success/10 text-success">{name}</Badge>
   if (mode === 'manual') return <Badge className="bg-warning/10 text-warning">Pendiente manual</Badge>
-  return <Badge className="bg-success/10 text-success">{name ?? 'Asignado'}</Badge>
+  return <Badge variant="outline" className="border-surface-border text-text-muted">Sin asignar</Badge>
 }
 
 function RowActions({ leadId }: { leadId: string }) {
   const [open, setOpen] = useState(false)
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null)
+  const btnRef = useRef<HTMLButtonElement>(null)
+  const canAttend = usePermission(PERMISSIONS.LEADS_ATTEND)
+  if (!canAttend) return null
+
+  function toggle() {
+    if (open) {
+      setOpen(false)
+      return
+    }
+    const el = btnRef.current
+    if (!el) return
+    const r = el.getBoundingClientRect()
+    const MENU_W = 160 // w-40 = 10rem = 160px
+    const MENU_H = 44 // altura aproximada del menú (1 ítem)
+    const spaceBelow = window.innerHeight - r.bottom
+    const top = spaceBelow < MENU_H + 16 ? r.top - MENU_H - 4 : r.bottom + 4
+    const left = Math.max(8, r.right - MENU_W)
+    setPos({ top, left })
+    setOpen(true)
+  }
+
+  // Cierra el menú al hacer scroll/resize (el menú es fixed y no se mueve con la tabla).
+  useEffect(() => {
+    if (!open) return
+    const close = () => setOpen(false)
+    window.addEventListener('scroll', close, true)
+    window.addEventListener('resize', close)
+    return () => {
+      window.removeEventListener('scroll', close, true)
+      window.removeEventListener('resize', close)
+    }
+  }, [open])
+
   return (
     <div className="relative inline-block">
       <button
+        ref={btnRef}
         aria-label="Acciones"
-        onClick={() => setOpen((o) => !o)}
+        onClick={toggle}
         className="rounded p-1 text-text-muted hover:bg-surface-card"
       >
         <MoreHorizontal className="size-4" />
       </button>
-      {open && (
+      {open && pos && (
         <>
           <button
-            className="fixed inset-0 z-10 cursor-default"
+            className="fixed inset-0 z-40 cursor-default"
             aria-hidden
             tabIndex={-1}
             onClick={() => setOpen(false)}
           />
-          <div className="absolute right-0 z-20 mt-1 w-40 rounded border border-surface-border bg-surface-card shadow">
-            <a
-              href={`/leads/${leadId}/attend`}
+          <div
+            style={{ top: pos.top, left: pos.left }}
+            className="fixed z-50 w-40 rounded border border-surface-border bg-surface-card shadow"
+          >
+            <Link
+              to={`/leads/${leadId}/attend`}
               className="block px-3 py-2 text-sm text-text-base hover:bg-surface-card"
               onClick={() => setOpen(false)}
             >
               Atender
-            </a>
+            </Link>
           </div>
         </>
       )}
@@ -72,8 +103,6 @@ export function LeadsPage() {
   const canCampaign = usePermission(PERMISSIONS.LEADS_FILTER_CAMPAIGN)
   const canStatus = usePermission(PERMISSIONS.LEADS_FILTER_STATUS)
   const canAssignment = usePermission(PERMISSIONS.LEADS_FILTER_ASSIGNMENT)
-  const canClear = usePermission(PERMISSIONS.LEADS_CLEAR_NEEDS_REPLY)
-
   const [qInput, setQInput] = useState(searchParams.get('q') ?? '')
   const qDebounced = useDebouncedValue(qInput, Q_DEBOUNCE_MS)
 
@@ -113,12 +142,6 @@ export function LeadsPage() {
   const { data: options } = useQuery({
     queryKey: ['leads', 'filter-options'],
     queryFn: fetchLeadFilterOptions,
-  })
-
-  const qc = useQueryClient()
-  const clearMutation = useMutation({
-    mutationFn: (leadId: string) => clearNeedsReply(leadId),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['leads'] }),
   })
 
   function update(key: string, value?: string) {
@@ -251,19 +274,9 @@ export function LeadsPage() {
                   <TableCell><AssignmentBadge mode={l.assignmentMode} name={l.assignedExecutiveName} /></TableCell>
                   <TableCell>
                     {l.needsReply ? (
-                      <div className="flex items-center gap-2">
-                        <Badge className="bg-warning/10 text-warning">Requiere respuesta</Badge>
-                        {canClear && (
-                          <button
-                            onClick={() => clearMutation.mutate(l.id)}
-                            className="text-xs underline text-text-muted"
-                          >
-                            Marcar como atendido
-                          </button>
-                        )}
-                      </div>
+                      <Badge className="bg-warning/10 text-warning">Requiere respuesta</Badge>
                     ) : (
-                      <span className="text-xs text-text-muted">—</span>
+                      <Badge className="bg-success/10 text-success">Respondido</Badge>
                     )}
                   </TableCell>
                   <TableCell className="text-text-muted">{new Date(l.enrolledAt).toLocaleDateString()}</TableCell>

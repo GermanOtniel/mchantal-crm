@@ -11,7 +11,6 @@ import type { Lead, LeadsPageResult, LeadFilterOptions } from '@/lib/api/leads'
 vi.mock('@/lib/api/leads', () => ({
   fetchLeads: vi.fn(),
   fetchLeadFilterOptions: vi.fn(),
-  clearNeedsReply: vi.fn(),
 }))
 
 const lead = (over: Partial<Lead> = {}): Lead => ({
@@ -48,7 +47,6 @@ beforeEach(() => {
   useAuthStore.setState({ user: null })
   vi.mocked(leadsApi.fetchLeads).mockResolvedValue(page([lead()]))
   vi.mocked(leadsApi.fetchLeadFilterOptions).mockResolvedValue(filterOpts)
-  vi.mocked(leadsApi.clearNeedsReply).mockResolvedValue(undefined)
 })
 
 function setUser(perms: string[]) {
@@ -100,8 +98,22 @@ describe('LeadsPage — render de filas', () => {
     renderPage()
     await waitFor(() => expect(screen.getByText('MC-ABC')).toBeInTheDocument())
     expect(screen.getByText('Demo')).toBeInTheDocument()
-    expect(screen.getByText('new')).toBeInTheDocument()
+    expect(screen.getByText('Nuevo')).toBeInTheDocument()
     expect(screen.getByText('Pepe')).toBeInTheDocument()
+  })
+
+  it('estatus in_progress → muestra "En progreso"', async () => {
+    setUser(['leads.read'])
+    vi.mocked(leadsApi.fetchLeads).mockResolvedValue(page([lead({ status: 'in_progress' })]))
+    renderPage()
+    await waitFor(() => expect(screen.getByText('En progreso')).toBeInTheDocument())
+  })
+
+  it('needsReply false → muestra "Respondido"', async () => {
+    setUser(['leads.read'])
+    vi.mocked(leadsApi.fetchLeads).mockResolvedValue(page([lead({ needsReply: false })]))
+    renderPage()
+    await waitFor(() => expect(screen.getByText('Respondido')).toBeInTheDocument())
   })
 
   it('estado vacío cuando no hay leads', async () => {
@@ -113,23 +125,7 @@ describe('LeadsPage — render de filas', () => {
 })
 
 describe('LeadsPage — needsReply y Marcar como atendido', () => {
-  it('muestra indicador Requiere respuesta cuando needsReply true', async () => {
-    setUser(['leads.read'])
-    vi.mocked(leadsApi.fetchLeads).mockResolvedValue(page([lead({ needsReply: true })]))
-    renderPage()
-    await waitFor(() => expect(screen.getByText(/requiere respuesta/i)).toBeInTheDocument())
-  })
-
-  it('muestra botón Marcar como atendido con leads.clear_needs_reply', async () => {
-    setUser(['leads.read', 'leads.clear_needs_reply'])
-    vi.mocked(leadsApi.fetchLeads).mockResolvedValue(page([lead({ needsReply: true })]))
-    renderPage()
-    const btn = await screen.findByRole('button', { name: /marcar como atendido/i })
-    await userEvent.click(btn)
-    await waitFor(() => expect(leadsApi.clearNeedsReply).toHaveBeenCalledWith('l1'))
-  })
-
-  it('sin leads.clear_needs_reply no muestra el botón aunque needsReply sea true', async () => {
+  it('needsReply true → muestra "Requiere respuesta"', async () => {
     setUser(['leads.read'])
     vi.mocked(leadsApi.fetchLeads).mockResolvedValue(page([lead({ needsReply: true })]))
     renderPage()
@@ -140,7 +136,7 @@ describe('LeadsPage — needsReply y Marcar como atendido', () => {
 
 describe('LeadsPage — menú Acciones (tres puntitos)', () => {
   it('botón Acciones abre menú con opción Atender que enlaza a /leads/:id/attend', async () => {
-    setUser(['leads.read'])
+    setUser(['leads.read', 'leads.attend'])
     renderPage()
     await waitFor(() => expect(screen.getByText('MC-ABC')).toBeInTheDocument())
     // Inicialmente el link Atender no está visible
@@ -148,6 +144,51 @@ describe('LeadsPage — menú Acciones (tres puntitos)', () => {
     await userEvent.click(screen.getByRole('button', { name: /acciones/i }))
     const link = await screen.findByRole('link', { name: /atender/i })
     expect(link).toHaveAttribute('href', '/leads/l1/attend')
+  })
+
+  it('sin leads.attend no muestra el botón Acciones ni el link Atender', async () => {
+    setUser(['leads.read'])
+    renderPage()
+    await waitFor(() => expect(screen.getByText('MC-ABC')).toBeInTheDocument())
+    expect(screen.queryByRole('button', { name: /acciones/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /atender/i })).not.toBeInTheDocument()
+  })
+})
+
+describe('LeadsPage — badge de asignación (nombre primero)', () => {
+  it('muestra el ejecutivo asignado aunque el mode sea manual', async () => {
+    setUser(['leads.read'])
+    vi.mocked(leadsApi.fetchLeads).mockResolvedValue(page([lead({ assignmentMode: 'manual', assignedExecutiveName: 'Pepe' })]))
+    renderPage()
+    await waitFor(() => expect(screen.getByText('MC-ABC')).toBeInTheDocument())
+    expect(screen.getByText('Pepe')).toBeInTheDocument()
+    expect(screen.queryByText(/pendiente manual/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/sin asignar/i)).not.toBeInTheDocument()
+  })
+
+  it('muestra el ejecutivo asignado aunque el mode sea null', async () => {
+    setUser(['leads.read'])
+    vi.mocked(leadsApi.fetchLeads).mockResolvedValue(page([lead({ assignmentMode: null, assignedExecutiveName: 'Pepe' })]))
+    renderPage()
+    await waitFor(() => expect(screen.getByText('MC-ABC')).toBeInTheDocument())
+    expect(screen.getByText('Pepe')).toBeInTheDocument()
+    expect(screen.queryByText(/sin asignar/i)).not.toBeInTheDocument()
+  })
+
+  it('sin ejecutivo y mode manual muestra Pendiente manual', async () => {
+    setUser(['leads.read'])
+    vi.mocked(leadsApi.fetchLeads).mockResolvedValue(page([lead({ assignmentMode: 'manual', assignedExecutiveId: null, assignedExecutiveName: null })]))
+    renderPage()
+    await waitFor(() => expect(screen.getByText('MC-ABC')).toBeInTheDocument())
+    expect(screen.getByText(/pendiente manual/i)).toBeInTheDocument()
+  })
+
+  it('sin ejecutivo y sin mode muestra Sin asignar', async () => {
+    setUser(['leads.read'])
+    vi.mocked(leadsApi.fetchLeads).mockResolvedValue(page([lead({ assignmentMode: null, assignedExecutiveId: null, assignedExecutiveName: null })]))
+    renderPage()
+    await waitFor(() => expect(screen.getByText('MC-ABC')).toBeInTheDocument())
+    expect(screen.getByText(/sin asignar/i)).toBeInTheDocument()
   })
 })
 

@@ -82,7 +82,7 @@ export default function App() {
         <Route
           path="leads/:id/attend"
           element={
-            <RequirePermission permission={PERMISSIONS.LEADS_READ}>
+            <RequirePermission permission={PERMISSIONS.LEADS_ATTEND}>
               <LeadAttendPage />
             </RequirePermission>
           }

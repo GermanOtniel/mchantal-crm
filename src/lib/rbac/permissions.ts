@@ -11,6 +11,9 @@ export const PERMISSIONS = {
   LEADS_FILTER_STATUS: 'leads.filter.status',
   LEADS_FILTER_ASSIGNMENT: 'leads.filter.assignment',
   LEADS_CLEAR_NEEDS_REPLY: 'leads.clear_needs_reply',
+  LEADS_ATTEND: 'leads.attend',
+  LEADS_REASSIGN: 'leads.reassign',
+  LEADS_CHANGE_STATUS: 'leads.change_status',
 } as const
 
 export type PermissionKey = (typeof PERMISSIONS)[keyof typeof PERMISSIONS]
