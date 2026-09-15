@@ -15,6 +15,7 @@ export type TextMessageNode = {
   type: 'text_message'
   body: string
   nextNodeId?: string
+  assignment?: AssignmentDirective
 }
 
 export type TextInputNode = {
@@ -36,6 +37,7 @@ export type FreeTextNode = {
   body: string
   storeAs: string
   nextNodeId?: string
+  assignment?: AssignmentDirective
 }
 
 export type FlowNode = InteractiveButtonsNode | TextMessageNode | TextInputNode | FreeTextNode
@@ -98,6 +100,14 @@ export function setFreeTextStoreAs<T extends FreeTextNode>(node: T, storeAs: str
 
 export function setFreeTextNext<T extends FreeTextNode>(node: T, nextNodeId: string): T {
   return { ...node, nextNodeId: nextNodeId || undefined }
+}
+
+export function setTextMessageAssignment(node: TextMessageNode, a: AssignmentDirective | undefined): TextMessageNode {
+  return { ...node, assignment: a }
+}
+
+export function setFreeTextAssignment(node: FreeTextNode, a: AssignmentDirective | undefined): FreeTextNode {
+  return { ...node, assignment: a }
 }
 
 /** Añade un botón (respeta MAX_BUTTONS). Mantiene transitions sincronizadas. */
