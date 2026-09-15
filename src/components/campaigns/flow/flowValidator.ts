@@ -8,7 +8,7 @@ import type {
 } from './flowModel'
 
 export type { FlowDefinition, FlowNode, InteractiveButtonsNode, TextMessageNode, TextInputNode } from './flowModel'
-export type ValidationIssue = { field: string; code: string; message: string }
+export type ValidationIssue = { field: string; code: string; message: string; severity?: 'error' | 'warning' }
 
 const MAX_BUTTONS = 3
 
