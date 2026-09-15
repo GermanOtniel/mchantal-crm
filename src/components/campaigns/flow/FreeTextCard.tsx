@@ -18,7 +18,8 @@ import { SimpleAssignmentBox } from './AssignmentBox'
 type Props = {
   node: FreeTextNode
   nodes: Record<string, FlowNode>
-  hasIssue: boolean
+  hasError: boolean
+  hasWarning: boolean
   hasAssignment: boolean
   inheritedFrom?: string
   isCollapsed: boolean
@@ -31,13 +32,13 @@ type Props = {
   onAddFreeText: () => void
 }
 
-export function FreeTextCard({ node, nodes, hasIssue, hasAssignment, inheritedFrom, isCollapsed, onToggle, onUpdate, onRemove, onAddClosing, onAddSubQuestion, onAddOpen, onAddFreeText }: Props) {
+export function FreeTextCard({ node, nodes, hasError, hasWarning, hasAssignment, inheritedFrom, isCollapsed, onToggle, onUpdate, onRemove, onAddClosing, onAddSubQuestion, onAddOpen, onAddFreeText }: Props) {
   const nodeOptions = Object.entries(nodes).filter(([id]) => id !== node.id)
   const target = node.nextNodeId ?? ''
   const targetNode = target ? nodes[target] : undefined
 
   return (
-    <div className={cn('rounded-lg border bg-surface-card p-3', hasIssue ? 'border-destructive/30 ring-1 ring-destructive/20' : 'border-surface-border')}>
+    <div data-testid={`card-${node.id}`} className={cn('rounded-lg border bg-surface-card p-3', hasError ? 'border-destructive/30 ring-1 ring-destructive/20' : hasWarning ? 'border-warning/40 ring-1 ring-warning/20' : 'border-surface-border')}>
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-1">
           <Button variant="ghost" size="sm" type="button" onClick={onToggle} className="size-7 p-0" aria-label={isCollapsed ? 'Expandir' : 'Colapsar'}>

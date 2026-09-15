@@ -214,4 +214,31 @@ describe('FlowEditor — asignación en cierre y captura libre', () => {
     const closing = (next as FlowDefinition).nodes.closing as { assignment?: { mode: string } }
     expect(closing.assignment?.mode).toBe('manual')
   })
+
+  it('un nodo que hereda asignación muestra "Heredada" (read-only)', () => {
+    const flow = {
+      nodes: {
+        welcome: { id: 'welcome', type: 'interactive_buttons', body: 'Hola', buttons: [{ id: 'b1', title: 'Ir' }], transitions: { b1: 'closing' }, onFreeText: 'reprompt' as const },
+        closing: { id: 'closing', type: 'text_message', body: 'Fin', nextNodeId: 'closing2', assignment: { mode: 'manual' } },
+        closing2: { id: 'closing2', type: 'text_message', body: 'Fin 2' },
+      },
+    } as unknown as FlowDefinition
+    renderWithProviders(flow)
+    const card2 = screen.getByTestId('card-closing2')
+    expect(within(card2).getByText(/Heredada/i)).toBeInTheDocument()
+    expect(within(card2).queryByRole('button', { name: 'Pendiente manual' })).not.toBeInTheDocument()
+  })
+
+  it('un warning pinta la card amarillo (no destructivo)', () => {
+    const flow = {
+      nodes: {
+        welcome: { id: 'welcome', type: 'interactive_buttons', body: 'Hola', buttons: [{ id: 'b1', title: 'Ir' }], transitions: { b1: 'closing' }, onFreeText: 'reprompt' as const },
+        closing: { id: 'closing', type: 'text_message', body: 'Fin' },
+      },
+    } as unknown as FlowDefinition
+    renderWithProviders(flow)
+    const card = screen.getByTestId('card-closing')
+    expect(card.className).toMatch(/border-warning/)
+    expect(card.className).not.toMatch(/border-destructive/)
+  })
 })

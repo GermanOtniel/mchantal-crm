@@ -25,7 +25,8 @@ import {
 type Props = {
   node: TextInputNode
   nodes: Record<string, FlowNode>
-  hasIssue: boolean
+  hasError: boolean
+  hasWarning: boolean
   isCollapsed: boolean
   onToggle: () => void
   onUpdate: (patch: FlowNode) => void
@@ -40,7 +41,7 @@ type Props = {
   onAddDefaultFreeText: () => void
 }
 
-export function TextInputCard({ node, nodes, hasIssue, isCollapsed, onToggle, onUpdate, onRemove, onAddClosing, onAddSubQuestion, onAddOpen, onAddFreeTextForCategory, onAddDefaultClosing, onAddDefaultSubQuestion, onAddDefaultOpen, onAddDefaultFreeText }: Props) {
+export function TextInputCard({ node, nodes, hasError, hasWarning, isCollapsed, onToggle, onUpdate, onRemove, onAddClosing, onAddSubQuestion, onAddOpen, onAddFreeTextForCategory, onAddDefaultClosing, onAddDefaultSubQuestion, onAddDefaultOpen, onAddDefaultFreeText }: Props) {
   const { data: dictionaries } = useQuery({ queryKey: ['dictionaries'], queryFn: fetchDictionaries })
   const dict = dictionaries?.find((d) => d.id === node.matcher.dictionaryId)
   const categories = dict?.categories ?? []
@@ -48,7 +49,7 @@ export function TextInputCard({ node, nodes, hasIssue, isCollapsed, onToggle, on
   const nodeOptions = Object.entries(nodes).filter(([id]) => id !== node.id)
 
   return (
-    <div className={cn('rounded-lg border bg-surface-card p-3', hasIssue ? 'border-destructive/30 ring-1 ring-destructive/20' : 'border-surface-border')}>
+    <div data-testid={`card-${node.id}`} className={cn('rounded-lg border bg-surface-card p-3', hasError ? 'border-destructive/30 ring-1 ring-destructive/20' : hasWarning ? 'border-warning/40 ring-1 ring-warning/20' : 'border-surface-border')}>
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-1">
           <Button variant="ghost" size="sm" type="button" onClick={onToggle} className="size-7 p-0" aria-label={isCollapsed ? 'Expandir' : 'Colapsar'}>
