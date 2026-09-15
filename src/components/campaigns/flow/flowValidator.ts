@@ -80,6 +80,11 @@ export function validateFlowDefinition(flow: unknown): ValidationIssue[] {
       if (n.nextNodeId !== undefined && n.nextNodeId !== '' && !nodeIds.has(n.nextNodeId)) {
         issues.push(issue(`${base}.nextNodeId`, 'NODE_REF_NOT_FOUND', `nextNodeId apunta a nodo inexistente ("${n.nextNodeId}").`))
       }
+      if (n.assignment) {
+        if (validateAssignmentDirective(n.assignment).length > 0) {
+          issues.push(issue(`${base}.assignment`, 'ASSIGNMENT_INVALID', 'La directiva de asignación es inválida.'))
+        }
+      }
     } else if (node.type === 'text_input') {
       validateTextInput(base, node as unknown as TextInputNode, nodeIds, issues)
     } else if (node.type === 'free_text') {
@@ -168,6 +173,11 @@ function validateFreeText(
   const next = node.nextNodeId
   if (next !== undefined && next !== '' && !nodeIds.has(next)) {
     issues.push(issue(`${base}.nextNodeId`, 'NODE_REF_NOT_FOUND', `nextNodeId apunta a un nodo inexistente ("${next}").`))
+  }
+  if (node.assignment) {
+    if (validateAssignmentDirective(node.assignment).length > 0) {
+      issues.push(issue(`${base}.assignment`, 'ASSIGNMENT_INVALID', 'La directiva de asignación es inválida.'))
+    }
   }
 }
 
