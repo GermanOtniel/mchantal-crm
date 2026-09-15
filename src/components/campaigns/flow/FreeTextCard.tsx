@@ -9,14 +9,18 @@ import {
   setFreeTextBody,
   setFreeTextStoreAs,
   setFreeTextNext,
+  setFreeTextAssignment,
   type FlowNode,
   type FreeTextNode,
 } from './flowModel'
+import { SimpleAssignmentBox } from './AssignmentBox'
 
 type Props = {
   node: FreeTextNode
   nodes: Record<string, FlowNode>
   hasIssue: boolean
+  hasAssignment: boolean
+  inheritedFrom?: string
   isCollapsed: boolean
   onToggle: () => void
   onUpdate: (patch: FlowNode) => void
@@ -27,7 +31,7 @@ type Props = {
   onAddFreeText: () => void
 }
 
-export function FreeTextCard({ node, nodes, hasIssue, isCollapsed, onToggle, onUpdate, onRemove, onAddClosing, onAddSubQuestion, onAddOpen, onAddFreeText }: Props) {
+export function FreeTextCard({ node, nodes, hasIssue, hasAssignment, inheritedFrom, isCollapsed, onToggle, onUpdate, onRemove, onAddClosing, onAddSubQuestion, onAddOpen, onAddFreeText }: Props) {
   const nodeOptions = Object.entries(nodes).filter(([id]) => id !== node.id)
   const target = node.nextNodeId ?? ''
   const targetNode = target ? nodes[target] : undefined
@@ -106,6 +110,14 @@ export function FreeTextCard({ node, nodes, hasIssue, isCollapsed, onToggle, onU
               </div>
             )}
           </div>
+
+          <SimpleAssignmentBox
+            value={node.assignment}
+            onChange={(a) => onUpdate(setFreeTextAssignment(node, a))}
+            storeAs={node.storeAs}
+            readOnly={hasAssignment}
+            inheritedFrom={inheritedFrom}
+          />
         </div>
       )}
     </div>

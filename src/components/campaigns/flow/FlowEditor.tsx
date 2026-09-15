@@ -40,6 +40,7 @@ import {
   removeNode,
   setButtonTitle,
   setNodeBody,
+  setTextMessageAssignment,
   setTransition,
   type FlowDefinition,
   type FlowNode,
@@ -48,6 +49,7 @@ import {
 import { validateFlowDefinition, type ValidationIssue } from './flowValidator'
 import { TextInputCard } from './TextInputCard'
 import { FreeTextCard } from './FreeTextCard'
+import { SimpleAssignmentBox } from './AssignmentBox'
 
 type Props = {
   value: FlowDefinition
@@ -222,6 +224,7 @@ function FlowTree({ nodeId, pathKey, nodes, depth, collapsed, onToggle, onUpdate
           node={node}
           nodes={nodes}
           hasIssue={hasIssue}
+          hasAssignment={false}
           isCollapsed={isCollapsed}
           onToggle={() => onToggle(pathKey)}
           onUpdate={(patch) => onUpdate(nodeId, patch)}
@@ -235,6 +238,7 @@ function FlowTree({ nodeId, pathKey, nodes, depth, collapsed, onToggle, onUpdate
         <ClosingCard
           node={node}
           hasIssue={hasIssue}
+          hasAssignment={false}
           onUpdate={(patch) => onUpdate(nodeId, patch)}
           onRemove={() => onRemove(nodeId)}
         />
@@ -508,9 +512,11 @@ function labelFor(n: FlowNode, id: string): string {
   return `${prefix}: ${body?.slice(0, 30) || id}`
 }
 
-function ClosingCard({ node, hasIssue, onUpdate, onRemove }: {
+function ClosingCard({ node, hasIssue, hasAssignment, inheritedFrom, onUpdate, onRemove }: {
   node: Extract<FlowNode, { type: 'text_message' }>
   hasIssue: boolean
+  hasAssignment: boolean
+  inheritedFrom?: string
   onUpdate: (patch: FlowNode) => void
   onRemove: () => void
 }) {
@@ -529,6 +535,14 @@ function ClosingCard({ node, hasIssue, onUpdate, onRemove }: {
           rows={2}
           placeholder="Mensaje de cierre (ej. ¡Gracias! Te contactaremos.)"
           className="resize-none"
+        />
+      </div>
+      <div className="mt-2">
+        <SimpleAssignmentBox
+          value={node.assignment}
+          onChange={(a) => onUpdate(setTextMessageAssignment(node, a))}
+          readOnly={hasAssignment}
+          inheritedFrom={inheritedFrom}
         />
       </div>
     </div>
