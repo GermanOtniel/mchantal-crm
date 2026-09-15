@@ -97,7 +97,7 @@ export function CampaignFormPage() {
       return
     }
     if (isEdit && id) {
-      const flowIssues = validateFlowDefinition(flow)
+      const flowIssues = validateFlowDefinition(flow).filter((i) => (i.severity ?? 'error') === 'error')
       if (flowIssues.length > 0) {
         toast.error(flowIssues[0].message)
         return

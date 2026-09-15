@@ -58,7 +58,9 @@ export function FlowEditor({ value, onChange }: Props) {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
   const entryId = findEntryNodeId(value)
 
-  const issues = validateFlowDefinition(value)
+    const issues = validateFlowDefinition(value)
+  const errorIssues = issues.filter((i) => (i.severity ?? 'error') === 'error')
+  const warningIssues = issues.filter((i) => i.severity === 'warning')
   const issuesByNode = new Map<string, ValidationIssue[]>()
   for (const iss of issues) {
     const nodeId = iss.field.match(/^flow\.nodes\.([^.]+)/)?.[1]
@@ -127,10 +129,17 @@ export function FlowEditor({ value, onChange }: Props) {
         onAddFreeTextNextFreeText={(parentId) => onChange(addFreeTextNextFreeText(value, parentId))}
         issuesByNode={issuesByNode}
       />
-      {issues.length > 0 && (
+      {errorIssues.length > 0 && (
         <ul className="space-y-1 rounded-lg border border-destructive/30 bg-destructive-bg p-3">
-          {issues.map((iss, i) => (
+          {errorIssues.map((iss, i) => (
             <li key={i} className="text-xs text-destructive">{iss.message}</li>
+          ))}
+        </ul>
+      )}
+      {warningIssues.length > 0 && (
+        <ul className="space-y-1 rounded-lg border border-warning/30 bg-warning-bg p-3">
+          {warningIssues.map((iss, i) => (
+            <li key={i} className="text-xs text-warning">{iss.message}</li>
           ))}
         </ul>
       )}
