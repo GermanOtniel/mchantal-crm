@@ -35,13 +35,25 @@ export async function fetchCampaign(id: string): Promise<Campaign> {
   return data
 }
 
-export async function createCampaign(payload: CreateCampaignPayload): Promise<Campaign> {
-  const { data } = await api.post<Campaign>('/v1/campaigns', payload)
+export type CampaignWarning = {
+  field: string
+  code: string
+  message: string
+  severity?: 'error' | 'warning'
+}
+
+/** Respuesta de create/update: la campaña + warnings no bloqueantes del backend. */
+export type CampaignSaveResponse = Campaign & {
+  warnings?: CampaignWarning[]
+}
+
+export async function createCampaign(payload: CreateCampaignPayload): Promise<CampaignSaveResponse> {
+  const { data } = await api.post<CampaignSaveResponse>('/v1/campaigns', payload)
   return data
 }
 
-export async function updateCampaign(id: string, payload: UpdateCampaignPayload): Promise<Campaign> {
-  const { data } = await api.patch<Campaign>(`/v1/campaigns/${id}`, payload)
+export async function updateCampaign(id: string, payload: UpdateCampaignPayload): Promise<CampaignSaveResponse> {
+  const { data } = await api.patch<CampaignSaveResponse>(`/v1/campaigns/${id}`, payload)
   return data
 }
 
