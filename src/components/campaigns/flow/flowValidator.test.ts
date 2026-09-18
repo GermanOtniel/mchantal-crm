@@ -26,9 +26,13 @@ function codes(issues: { code: string }[]): string[] {
   return issues.map((i) => i.code)
 }
 
+function errors(issues: { severity?: 'error' | 'warning' }[]): { severity?: 'error' | 'warning' }[] {
+  return issues.filter((i) => (i.severity ?? 'error') === 'error')
+}
+
 describe('validateFlowDefinition', () => {
   it('flujo válido no genera issues', () => {
-    expect(validateFlowDefinition(validFlow())).toEqual([])
+    expect(errors(validateFlowDefinition(validFlow()))).toEqual([])
   })
 
   it('transición colgante → NODE_REF_NOT_FOUND', () => {
@@ -96,7 +100,7 @@ describe('validateEntryMessage', () => {
 describe('validateFlowDefinition — entryNodeId', () => {
   it('entryNodeId que apunta a un interactive es válido', () => {
     const flow = { entryNodeId: 'welcome', nodes: { welcome: { id: 'welcome', type: 'interactive_buttons', body: '?', buttons: [{ id: 'b1', title: 'X' }], transitions: { b1: 'closing' }, onFreeText: 'reprompt' }, closing: { id: 'closing', type: 'text_message', body: 'g' } } }
-    expect(validateFlowDefinition(flow)).toEqual([])
+    expect(errors(validateFlowDefinition(flow))).toEqual([])
   })
   it('entryNodeId que apunta a inexistente → ENTRY_NODE_INVALID', () => {
     const flow = { entryNodeId: 'nope', nodes: { welcome: { id: 'welcome', type: 'interactive_buttons', body: '?', buttons: [{ id: 'b1', title: 'X' }], transitions: { b1: 'closing' }, onFreeText: 'reprompt' }, closing: { id: 'closing', type: 'text_message', body: 'g' } } }
@@ -122,7 +126,7 @@ describe('validateFlowDefinition — text_input', () => {
     }
   }
 
-  it('text_input válido → []', () => expect(validateFlowDefinition(textInputFlow())).toEqual([]))
+  it('text_input válido → []', () => expect(errors(validateFlowDefinition(textInputFlow()))).toEqual([]))
   it('body vacío → TEXT_INPUT_BODY_EMPTY', () => expect(codes(validateFlowDefinition(textInputFlow({ body: '' })))).toContain('TEXT_INPUT_BODY_EMPTY'))
   it('storeAs vacío → TEXT_INPUT_STOREAS_EMPTY', () => expect(codes(validateFlowDefinition(textInputFlow({ storeAs: '' })))).toContain('TEXT_INPUT_STOREAS_EMPTY'))
   it('dictionaryId vacío → TEXT_INPUT_DICTIONARY_MISSING', () => expect(codes(validateFlowDefinition(textInputFlow({ matcher: { dictionaryId: '' } })))).toContain('TEXT_INPUT_DICTIONARY_MISSING'))
@@ -166,9 +170,9 @@ describe('validateFlowDefinition — text_input defaultTransition', () => {
     }
   }
 
-  it('defaultTransition a nodo existente es válido', () => expect(validateFlowDefinition(flow({ defaultTransition: 'closing' }))).toEqual([]))
+  it('defaultTransition a nodo existente es válido', () => expect(errors(validateFlowDefinition(flow({ defaultTransition: 'closing' })))).toEqual([]))
   it('defaultTransition a inexistente → NODE_REF_NOT_FOUND', () => expect(codes(validateFlowDefinition(flow({ defaultTransition: 'no_existe' })))).toContain('NODE_REF_NOT_FOUND'))
-  it('sin defaultTransition ni transitions es válido', () => expect(validateFlowDefinition(flow())).toEqual([]))
+  it('sin defaultTransition ni transitions es válido', () => expect(errors(validateFlowDefinition(flow()))).toEqual([]))
   it('ciclo vía defaultTransition → CYCLE', () => expect(codes(validateFlowDefinition(flow({ defaultTransition: 'welcome' })))).toContain('CYCLE'))
 })
 
@@ -181,8 +185,61 @@ describe('validateFlowDefinition — free_text', () => {
       },
     }
   }
-  it('free_text válido → []', () => expect(validateFlowDefinition(flow())).toEqual([]))
+  it('free_text válido → []', () => expect(errors(validateFlowDefinition(flow()))).toEqual([]))
   it('body vacío → FREE_TEXT_BODY_EMPTY', () => expect(codes(validateFlowDefinition(flow({ body: '' })))).toContain('FREE_TEXT_BODY_EMPTY'))
   it('storeAs vacío → FREE_TEXT_STOREAS_EMPTY', () => expect(codes(validateFlowDefinition(flow({ storeAs: '' })))).toContain('FREE_TEXT_STOREAS_EMPTY'))
   it('nextNodeId a inexistente → NODE_REF_NOT_FOUND', () => expect(codes(validateFlowDefinition(flow({ nextNodeId: 'no_existe' })))).toContain('NODE_REF_NOT_FOUND'))
+})
+
+describe('validateFlowDefinition — assignment en cierres/free_text', () => {
+  it('text_message con assignment inválido → ASSIGNMENT_INVALID', () => {
+    const flow = validFlow()
+    ;(flow.nodes.closing as { assignment?: unknown }).assignment = { mode: 'executive', executiveId: '' }
+    expect(codes(validateFlowDefinition(flow))).toContain('ASSIGNMENT_INVALID')
+  })
+  it('text_message con assignment válido → sin errores', () => {
+    const flow = validFlow()
+    ;(flow.nodes.closing as { assignment?: unknown }).assignment = { mode: 'manual' }
+    expect(validateFlowDefinition(flow).filter(i => (i.severity ?? 'error') === 'error')).toEqual([])
+  })
+  it('free_text con assignment inválido → ASSIGNMENT_INVALID', () => {
+    const flow = validFlow()
+    flow.nodes.capture = { id: 'capture', type: 'free_text', body: '¿Comentario?', storeAs: 'com', assignment: { mode: 'pool', selector: { kind: 'coverage', attribute: '', value: '{{answers.estado}}' }, strategy: 'round_robin' } }
+    ;(flow.nodes.welcome as { transitions?: Record<string,string> }).transitions = { comprar: 'capture' }
+    expect(codes(validateFlowDefinition(flow))).toContain('ASSIGNMENT_INVALID')
+  })
+})
+
+describe('validateFlowDefinition — avisos de asignación (warnings)', () => {
+  it('rama terminal sin asignación → BRANCH_WITHOUT_ASSIGNMENT (warning)', () => {
+    const flow = validFlow()
+    const w = validateFlowDefinition(flow).find(i => i.code === 'BRANCH_WITHOUT_ASSIGNMENT')
+    expect(w).toBeDefined(); expect(w!.severity).toBe('warning')
+  })
+  it('rama terminal CON assignment en el cierre → sin warning', () => {
+    const flow = validFlow()
+    ;(flow.nodes.closing as { assignment?: unknown }).assignment = { mode: 'manual' }
+    expect(validateFlowDefinition(flow).filter(i => i.severity === 'warning')).toEqual([])
+  })
+  it('hijo redefine cuando el ancestro ya la tiene → ASSIGNMENT_REDUNDANT (warning)', () => {
+    const flow = validFlow()
+    ;(flow.nodes.closing as { assignment?: unknown }).assignment = { mode: 'manual' }
+    flow.nodes.closing2 = { id: 'closing2', type: 'text_message', body: 'Fin', assignment: { mode: 'manual' } }
+    ;(flow.nodes.closing as { nextNodeId?: string }).nextNodeId = 'closing2'
+    const r = validateFlowDefinition(flow).find(i => i.code === 'ASSIGNMENT_REDUNDANT' && i.field.includes('closing2'))
+    expect(r).toBeDefined(); expect(r!.severity).toBe('warning')
+  })
+  it('text_input con assignment (default) y transiciones parciales → sin warning', () => {
+    const flow = validFlow()
+    flow.nodes.ask = { id: 'ask', type: 'text_input', body: '¿Estado?', storeAs: 'estado', matcher: { dictionaryId: 'd1' }, transitions: { jalisco: 'closing' }, assignment: { mode: 'manual' } }
+    ;(flow.nodes.welcome as { transitions?: Record<string,string> }).transitions = { comprar: 'ask' }
+    expect(validateFlowDefinition(flow).filter(i => i.severity === 'warning')).toEqual([])
+  })
+  it('text_input con SOLO assignmentOverrides (sin default) → rama sin override avisa', () => {
+    const flow = validFlow()
+    flow.nodes.ask = { id: 'ask', type: 'text_input', body: '¿Estado?', storeAs: 'estado', matcher: { dictionaryId: 'd1' }, transitions: { jalisco: 'closing', nuevo_leon: 'closing_nl' }, assignmentOverrides: { jalisco: { mode: 'manual' } } }
+    flow.nodes.closing_nl = { id: 'closing_nl', type: 'text_message', body: 'Fin NL' }
+    ;(flow.nodes.welcome as { transitions?: Record<string,string> }).transitions = { comprar: 'ask' }
+    expect(codes(validateFlowDefinition(flow))).toContain('BRANCH_WITHOUT_ASSIGNMENT')
+  })
 })

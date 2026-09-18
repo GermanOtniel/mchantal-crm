@@ -40,6 +40,7 @@ import {
   removeNode,
   setButtonTitle,
   setNodeBody,
+  setTextMessageAssignment,
   setTransition,
   type FlowDefinition,
   type FlowNode,
@@ -48,6 +49,7 @@ import {
 import { validateFlowDefinition, type ValidationIssue } from './flowValidator'
 import { TextInputCard } from './TextInputCard'
 import { FreeTextCard } from './FreeTextCard'
+import { SimpleAssignmentBox } from './AssignmentBox'
 
 type Props = {
   value: FlowDefinition
@@ -58,7 +60,9 @@ export function FlowEditor({ value, onChange }: Props) {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
   const entryId = findEntryNodeId(value)
 
-  const issues = validateFlowDefinition(value)
+    const issues = validateFlowDefinition(value)
+  const errorIssues = issues.filter((i) => (i.severity ?? 'error') === 'error')
+  const warningIssues = issues.filter((i) => i.severity === 'warning')
   const issuesByNode = new Map<string, ValidationIssue[]>()
   for (const iss of issues) {
     const nodeId = iss.field.match(/^flow\.nodes\.([^.]+)/)?.[1]
@@ -126,11 +130,19 @@ export function FlowEditor({ value, onChange }: Props) {
         onAddFreeTextNextOpen={(parentId) => onChange(addFreeTextNextOpen(value, parentId))}
         onAddFreeTextNextFreeText={(parentId) => onChange(addFreeTextNextFreeText(value, parentId))}
         issuesByNode={issuesByNode}
+        hasAssignment={false}
       />
-      {issues.length > 0 && (
+      {errorIssues.length > 0 && (
         <ul className="space-y-1 rounded-lg border border-destructive/30 bg-destructive-bg p-3">
-          {issues.map((iss, i) => (
+          {errorIssues.map((iss, i) => (
             <li key={i} className="text-xs text-destructive">{iss.message}</li>
+          ))}
+        </ul>
+      )}
+      {warningIssues.length > 0 && (
+        <ul className="space-y-1 rounded-lg border border-warning/30 bg-warning-bg p-3">
+          {warningIssues.map((iss, i) => (
+            <li key={i} className="text-xs text-warning">{iss.message}</li>
           ))}
         </ul>
       )}
@@ -164,14 +176,23 @@ type TreeProps = {
   onAddFreeTextNextOpen: (parentId: string) => void
   onAddFreeTextNextFreeText: (parentId: string) => void
   issuesByNode: Map<string, ValidationIssue[]>
+  hasAssignment: boolean
+  inheritedFrom?: string
 }
 
-function FlowTree({ nodeId, pathKey, nodes, depth, collapsed, onToggle, onUpdate, onRemove, onAddChildQuestion, onAddClosingMessage, onAddTextInput, onAddFreeText, onAddTextInputClosing, onAddTextInputSubQuestion, onAddTextInputOpenForCategory, onAddTextInputFreeTextForCategory, onAddTextInputDefaultClosing, onAddTextInputDefaultSubQuestion, onAddTextInputDefaultOpen, onAddTextInputDefaultFreeText, onAddFreeTextNextClosing, onAddFreeTextNextSubQuestion, onAddFreeTextNextOpen, onAddFreeTextNextFreeText, issuesByNode }: TreeProps) {
+function FlowTree({ nodeId, pathKey, nodes, depth, collapsed, onToggle, onUpdate, onRemove, onAddChildQuestion, onAddClosingMessage, onAddTextInput, onAddFreeText, onAddTextInputClosing, onAddTextInputSubQuestion, onAddTextInputOpenForCategory, onAddTextInputFreeTextForCategory, onAddTextInputDefaultClosing, onAddTextInputDefaultSubQuestion, onAddTextInputDefaultOpen, onAddTextInputDefaultFreeText, onAddFreeTextNextClosing, onAddFreeTextNextSubQuestion, onAddFreeTextNextOpen, onAddFreeTextNextFreeText, issuesByNode, hasAssignment, inheritedFrom }: TreeProps) {
   const node = nodes[nodeId]
   if (!node) return null
   const isCollapsed = collapsed.has(pathKey)
   const nodeIssues = issuesByNode.get(nodeId) ?? []
-  const hasIssue = nodeIssues.length > 0
+  const hasError = nodeIssues.some((i) => (i.severity ?? 'error') === 'error')
+  const hasWarning = nodeIssues.some((i) => i.severity === 'warning')
+  const selfAssigns =
+    node.type === 'text_message' || node.type === 'free_text' || node.type === 'text_input'
+      ? !!node.assignment
+      : false
+  const childHasAssignment = hasAssignment || selfAssigns
+  const childInheritedFrom = selfAssigns ? nodeId : inheritedFrom
 
   return (
     <div className={cn('space-y-2', depth > 0 && 'border-l border-surface-border pl-4 ml-1')}>
@@ -184,7 +205,8 @@ function FlowTree({ nodeId, pathKey, nodes, depth, collapsed, onToggle, onUpdate
       {node.type === 'interactive_buttons' ? (
         <InteractiveCard
           node={node}
-          hasIssue={hasIssue}
+          hasError={hasError}
+          hasWarning={hasWarning}
           isCollapsed={isCollapsed}
           onToggle={() => onToggle(pathKey)}
           onUpdate={(patch) => onUpdate(nodeId, patch)}
@@ -194,7 +216,8 @@ function FlowTree({ nodeId, pathKey, nodes, depth, collapsed, onToggle, onUpdate
         <TextInputCard
           node={node}
           nodes={nodes}
-          hasIssue={hasIssue}
+          hasError={hasError}
+          hasWarning={hasWarning}
           isCollapsed={isCollapsed}
           onToggle={() => onToggle(pathKey)}
           onUpdate={(patch) => onUpdate(nodeId, patch)}
@@ -212,7 +235,10 @@ function FlowTree({ nodeId, pathKey, nodes, depth, collapsed, onToggle, onUpdate
         <FreeTextCard
           node={node}
           nodes={nodes}
-          hasIssue={hasIssue}
+          hasError={hasError}
+          hasWarning={hasWarning}
+          hasAssignment={hasAssignment}
+          inheritedFrom={inheritedFrom}
           isCollapsed={isCollapsed}
           onToggle={() => onToggle(pathKey)}
           onUpdate={(patch) => onUpdate(nodeId, patch)}
@@ -225,7 +251,10 @@ function FlowTree({ nodeId, pathKey, nodes, depth, collapsed, onToggle, onUpdate
       ) : (
         <ClosingCard
           node={node}
-          hasIssue={hasIssue}
+          hasError={hasError}
+          hasWarning={hasWarning}
+          hasAssignment={hasAssignment}
+          inheritedFrom={inheritedFrom}
           onUpdate={(patch) => onUpdate(nodeId, patch)}
           onRemove={() => onRemove(nodeId)}
         />
@@ -266,6 +295,8 @@ function FlowTree({ nodeId, pathKey, nodes, depth, collapsed, onToggle, onUpdate
                   onAddFreeTextNextOpen={onAddFreeTextNextOpen}
                   onAddFreeTextNextFreeText={onAddFreeTextNextFreeText}
                   issuesByNode={issuesByNode}
+                  hasAssignment={childHasAssignment}
+                  inheritedFrom={childInheritedFrom}
                 />
               ) : (
                 <div className="flex flex-wrap items-center gap-2 pl-2">
@@ -344,6 +375,8 @@ function FlowTree({ nodeId, pathKey, nodes, depth, collapsed, onToggle, onUpdate
               onAddFreeTextNextOpen={onAddFreeTextNextOpen}
               onAddFreeTextNextFreeText={onAddFreeTextNextFreeText}
               issuesByNode={issuesByNode}
+              hasAssignment={childHasAssignment}
+              inheritedFrom={childInheritedFrom}
             />
           </div>
         ))
@@ -376,6 +409,8 @@ function FlowTree({ nodeId, pathKey, nodes, depth, collapsed, onToggle, onUpdate
           onAddFreeTextNextOpen={onAddFreeTextNextOpen}
           onAddFreeTextNextFreeText={onAddFreeTextNextFreeText}
           issuesByNode={issuesByNode}
+          hasAssignment={childHasAssignment}
+          inheritedFrom={childInheritedFrom}
         />
       )}
 
@@ -406,15 +441,18 @@ function FlowTree({ nodeId, pathKey, nodes, depth, collapsed, onToggle, onUpdate
           onAddFreeTextNextOpen={onAddFreeTextNextOpen}
           onAddFreeTextNextFreeText={onAddFreeTextNextFreeText}
           issuesByNode={issuesByNode}
+          hasAssignment={childHasAssignment}
+          inheritedFrom={childInheritedFrom}
         />
       )}
     </div>
   )
 }
 
-function InteractiveCard({ node, hasIssue, isCollapsed, onToggle, onUpdate, onRemove }: {
+function InteractiveCard({ node, hasError, hasWarning, isCollapsed, onToggle, onUpdate, onRemove }: {
   node: InteractiveButtonsNode
-  hasIssue: boolean
+  hasError: boolean
+  hasWarning: boolean
   isCollapsed: boolean
   onToggle: () => void
   onUpdate: (patch: FlowNode) => void
@@ -422,9 +460,10 @@ function InteractiveCard({ node, hasIssue, isCollapsed, onToggle, onUpdate, onRe
 }) {
   return (
     <div
+      data-testid={`card-${node.id}`}
       className={cn(
         'rounded-lg border bg-surface-card p-3',
-        hasIssue ? 'border-destructive/30 ring-1 ring-destructive/20' : 'border-surface-border'
+        hasError ? 'border-destructive/30 ring-1 ring-destructive/20' : hasWarning ? 'border-warning/40 ring-1 ring-warning/20' : 'border-surface-border'
       )}
     >
       <div className="flex items-center justify-between">
@@ -499,14 +538,17 @@ function labelFor(n: FlowNode, id: string): string {
   return `${prefix}: ${body?.slice(0, 30) || id}`
 }
 
-function ClosingCard({ node, hasIssue, onUpdate, onRemove }: {
+function ClosingCard({ node, hasError, hasWarning, hasAssignment, inheritedFrom, onUpdate, onRemove }: {
   node: Extract<FlowNode, { type: 'text_message' }>
-  hasIssue: boolean
+  hasError: boolean
+  hasWarning: boolean
+  hasAssignment: boolean
+  inheritedFrom?: string
   onUpdate: (patch: FlowNode) => void
   onRemove: () => void
 }) {
   return (
-    <div className={cn('rounded-lg border border-l-2 border-l-brand-primary/30 bg-surface-card p-3', hasIssue ? 'border-destructive/30 ring-1 ring-destructive/20' : 'border-surface-border')}>
+    <div data-testid={`card-${node.id}`} className={cn('rounded-lg border border-l-2 border-l-brand-primary/30 bg-surface-card p-3', hasError ? 'border-destructive/30 ring-1 ring-destructive/20' : hasWarning ? 'border-warning/40 ring-1 ring-warning/20' : 'border-surface-border')}>
       <div className="flex items-center justify-between">
         <Badge variant="outline" className="text-text-muted">Cierre</Badge>
         <Button variant="ghost" size="sm" type="button" onClick={onRemove} className="text-text-muted hover:text-destructive" aria-label="Eliminar cierre">
@@ -520,6 +562,14 @@ function ClosingCard({ node, hasIssue, onUpdate, onRemove }: {
           rows={2}
           placeholder="Mensaje de cierre (ej. ¡Gracias! Te contactaremos.)"
           className="resize-none"
+        />
+      </div>
+      <div className="mt-2">
+        <SimpleAssignmentBox
+          value={node.assignment}
+          onChange={(a) => onUpdate(setTextMessageAssignment(node, a))}
+          readOnly={hasAssignment}
+          inheritedFrom={inheritedFrom}
         />
       </div>
     </div>

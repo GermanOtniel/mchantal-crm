@@ -4,6 +4,7 @@ import {
   generateId,
   newInteractiveNode,
   newTextNode,
+  newFreeTextNode,
   addButton,
   removeButton,
   setButtonTitle,
@@ -14,6 +15,8 @@ import {
   addClosingMessage,
   removeNode,
   newTextInputNode,
+  setTextMessageAssignment,
+  setFreeTextAssignment,
   type FlowDefinition,
 } from './flowModel'
 
@@ -150,6 +153,21 @@ describe('flowModel — findEntryNodeId con entryNodeId/welcome', () => {
   })
 })
 
+
+describe('flowModel — assignment en cierres/free_text', () => {
+  it('setTextMessageAssignment setea la directiva', () => {
+    const n = newTextNode('c1', 'Fin')
+    expect(setTextMessageAssignment(n, { mode: 'manual' }).assignment).toEqual({ mode: 'manual' })
+  })
+  it('setTextMessageAssignment con undefined limpia', () => {
+    const n = setTextMessageAssignment(newTextNode('c1', 'Fin'), { mode: 'manual' })
+    expect(setTextMessageAssignment(n, undefined).assignment).toBeUndefined()
+  })
+  it('setFreeTextAssignment setea la directiva', () => {
+    const n = newFreeTextNode('f1', '¿Comentario?')
+    expect(setFreeTextAssignment(n, { mode: 'executive', executiveId: 'e1' }).assignment).toEqual({ mode: 'executive', executiveId: 'e1' })
+  })
+})
 
 describe('removeNode — text_input', () => {
   it('borrar el nodo del defaultTransition limpia la referencia (no deja huérfano)', () => {

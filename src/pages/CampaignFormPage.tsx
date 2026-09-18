@@ -8,6 +8,7 @@ import {
   fetchCampaign,
   updateCampaign,
   buildPlatformUrls,
+  type CampaignWarning,
 } from '@/lib/api/campaigns'
 import { FlowEditor } from '@/components/campaigns/flow/FlowEditor'
 import { PlatformBadgeInput } from '@/components/campaigns/PlatformBadgeInput'
@@ -21,6 +22,11 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
+
+function flowWarningSummary(warnings: CampaignWarning[]): string {
+  if (warnings.length === 1) return warnings[0].message
+  return `${warnings.length} avisos en el flujo (ej. ramas sin asignación)`
+}
 
 function Card({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
   return (
@@ -65,6 +71,9 @@ export function CampaignFormPage() {
     mutationFn: createCampaign,
     onSuccess: (campaign) => {
       toast.success('Campaña creada')
+      if (campaign.warnings && campaign.warnings.length > 0) {
+        toast.warning(flowWarningSummary(campaign.warnings))
+      }
       void queryClient.invalidateQueries({ queryKey: ['campaigns'] })
       navigate(`/campaigns/${campaign.id}/edit`)
     },
@@ -74,8 +83,11 @@ export function CampaignFormPage() {
   const updateMutation = useMutation({
     mutationFn: (args: { id: string; payload: Parameters<typeof updateCampaign>[1] }) =>
       updateCampaign(args.id, args.payload),
-    onSuccess: () => {
+    onSuccess: (campaign) => {
       toast.success('Campaña actualizada')
+      if (campaign.warnings && campaign.warnings.length > 0) {
+        toast.warning(flowWarningSummary(campaign.warnings))
+      }
       void queryClient.invalidateQueries({ queryKey: ['campaigns'] })
       void queryClient.invalidateQueries({ queryKey: ['campaign', id] })
     },
@@ -97,7 +109,7 @@ export function CampaignFormPage() {
       return
     }
     if (isEdit && id) {
-      const flowIssues = validateFlowDefinition(flow)
+      const flowIssues = validateFlowDefinition(flow).filter((i) => (i.severity ?? 'error') === 'error')
       if (flowIssues.length > 0) {
         toast.error(flowIssues[0].message)
         return

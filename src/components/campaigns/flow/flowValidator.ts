@@ -8,7 +8,7 @@ import type {
 } from './flowModel'
 
 export type { FlowDefinition, FlowNode, InteractiveButtonsNode, TextMessageNode, TextInputNode } from './flowModel'
-export type ValidationIssue = { field: string; code: string; message: string }
+export type ValidationIssue = { field: string; code: string; message: string; severity?: 'error' | 'warning' }
 
 const MAX_BUTTONS = 3
 
@@ -16,8 +16,8 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
   return v !== null && typeof v === 'object' && !Array.isArray(v)
 }
 
-function issue(field: string, code: string, message: string): ValidationIssue {
-  return { field, code, message }
+function issue(field: string, code: string, message: string, severity: 'error' | 'warning' = 'error'): ValidationIssue {
+  return { field, code, message, severity }
 }
 
 export function validateFlowDefinition(flow: unknown): ValidationIssue[] {
@@ -80,6 +80,11 @@ export function validateFlowDefinition(flow: unknown): ValidationIssue[] {
       if (n.nextNodeId !== undefined && n.nextNodeId !== '' && !nodeIds.has(n.nextNodeId)) {
         issues.push(issue(`${base}.nextNodeId`, 'NODE_REF_NOT_FOUND', `nextNodeId apunta a nodo inexistente ("${n.nextNodeId}").`))
       }
+      if (n.assignment) {
+        if (validateAssignmentDirective(n.assignment).length > 0) {
+          issues.push(issue(`${base}.assignment`, 'ASSIGNMENT_INVALID', 'La directiva de asignación es inválida.'))
+        }
+      }
     } else if (node.type === 'text_input') {
       validateTextInput(base, node as unknown as TextInputNode, nodeIds, issues)
     } else if (node.type === 'free_text') {
@@ -92,6 +97,7 @@ export function validateFlowDefinition(flow: unknown): ValidationIssue[] {
     issues.push(issue('flow.nodes', 'ENTRY_NODE_MISSING', 'Debe existir al menos un nodo interactive_buttons.'))
   } else {
     detectCycles(nodes as Record<string, unknown>, entry, issues)
+    detectAssignmentWarnings(nodes as Record<string, unknown>, entry, issues)
   }
   return issues
 }
@@ -169,6 +175,11 @@ function validateFreeText(
   if (next !== undefined && next !== '' && !nodeIds.has(next)) {
     issues.push(issue(`${base}.nextNodeId`, 'NODE_REF_NOT_FOUND', `nextNodeId apunta a un nodo inexistente ("${next}").`))
   }
+  if (node.assignment) {
+    if (validateAssignmentDirective(node.assignment).length > 0) {
+      issues.push(issue(`${base}.assignment`, 'ASSIGNMENT_INVALID', 'La directiva de asignación es inválida.'))
+    }
+  }
 }
 
 function detectCycles(nodes: Record<string, unknown>, entryId: string, issues: ValidationIssue[]): void {
@@ -202,6 +213,61 @@ function detectCycles(nodes: Record<string, unknown>, entryId: string, issues: V
     return cycle
   }
   dfs(entryId)
+}
+
+type WarnNode = {
+  type?: string
+  assignment?: unknown
+  nextNodeId?: string
+  buttons?: { id: string }[]
+  transitions?: Record<string, string>
+  defaultTransition?: string
+  fallback?: 'reprompt' | { transition: string }
+}
+
+/** DFS top-down llevando hasAssignment; emite ASSIGNMENT_REDUNDANT y BRANCH_WITHOUT_ASSIGNMENT (warnings). */
+function detectAssignmentWarnings(nodes: Record<string, unknown>, entryId: string, issues: ValidationIssue[]): void {
+  const visited = new Set<string>()
+  const dfs = (id: string, hasAssignment: boolean): void => {
+    const key = `${id}:${hasAssignment}`
+    if (visited.has(key)) return
+    visited.add(key)
+    const node = nodes[id] as WarnNode | undefined
+    if (!node || !isPlainObject(node)) return
+    let selfAssigns = false
+    if (node.type === 'text_message' || node.type === 'free_text' || node.type === 'text_input') {
+      selfAssigns = !!node.assignment
+    }
+    if (selfAssigns && hasAssignment) {
+      issues.push(issue(`flow.nodes.${id}`, 'ASSIGNMENT_REDUNDANT', 'La directiva de asignación se redefine en una rama que ya la hereda.', 'warning'))
+    }
+    const childHas = hasAssignment || selfAssigns
+    let isTerminal = false
+    if (node.type === 'text_message' || node.type === 'free_text') {
+      isTerminal = !node.nextNodeId
+    } else if (node.type === 'text_input') {
+      const fb = node.fallback
+      isTerminal = !node.defaultTransition && !(typeof fb === 'object' && fb !== null && !!fb.transition)
+    }
+    if (isTerminal && !childHas) {
+      issues.push(issue(`flow.nodes.${id}`, 'BRANCH_WITHOUT_ASSIGNMENT', 'La rama termina sin una directiva de asignación.', 'warning'))
+    }
+    if (node.type === 'interactive_buttons') {
+      for (const t of Object.values(node.transitions ?? {})) {
+        if (t && nodes[t]) dfs(t, childHas)
+      }
+    } else if (node.type === 'text_message' || node.type === 'free_text') {
+      if (node.nextNodeId && nodes[node.nextNodeId]) dfs(node.nextNodeId, childHas)
+    } else if (node.type === 'text_input') {
+      for (const t of Object.values(node.transitions ?? {})) {
+        if (t && nodes[t]) dfs(t, childHas)
+      }
+      if (node.defaultTransition && nodes[node.defaultTransition]) dfs(node.defaultTransition, childHas)
+      const fb = node.fallback
+      if (typeof fb === 'object' && fb !== null && fb.transition && nodes[fb.transition]) dfs(fb.transition, childHas)
+    }
+  }
+  dfs(entryId, false)
 }
 
 export function validateEntryMessage(entryMessage: unknown): ValidationIssue[] {

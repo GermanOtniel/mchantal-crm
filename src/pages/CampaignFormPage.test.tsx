@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { toast } from 'sonner'
 import { CampaignFormPage } from './CampaignFormPage'
 import * as campaignsApi from '@/lib/api/campaigns'
 
@@ -29,6 +30,10 @@ const mockCampaign = {
   createdAt: '2026-01-01T00:00:00Z',
   updatedAt: '2026-01-01T00:00:00Z',
 }
+
+vi.mock('sonner', () => ({
+  toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn() },
+}))
 
 vi.mock('@/lib/api/campaigns', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/api/campaigns')>()
@@ -108,5 +113,61 @@ describe('CampaignFormPage — orígenes/plataformas', () => {
     await waitFor(() => expect(campaignsApi.updateCampaign).toHaveBeenCalledTimes(1))
     const [, payload] = (campaignsApi.updateCampaign as unknown as ReturnType<typeof vi.fn>).mock.calls[0]
     expect(payload.origins).toEqual(['Facebook'])
+  })
+})
+
+describe('CampaignFormPage — warnings post-guardado', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('muestra toast.warning (no bloqueante) cuando updateCampaign responde con warnings', async () => {
+    ;(campaignsApi.updateCampaign as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      id: 'c1',
+      warnings: [
+        {
+          field: 'flow.nodes.closing',
+          code: 'BRANCH_WITHOUT_ASSIGNMENT',
+          message: 'Esta rama termina sin asignación automática.',
+          severity: 'warning',
+        },
+      ],
+    })
+
+    renderEdit()
+    await waitFor(() => expect(screen.getByRole('button', { name: /Guardar cambios/ })).toBeInTheDocument())
+    fireEvent.click(screen.getByRole('button', { name: /Guardar cambios/ }))
+
+    await waitFor(() => expect(campaignsApi.updateCampaign).toHaveBeenCalledTimes(1))
+    // El save sigue siendo exitoso (toast.success) y se añade un toast.warning no bloqueante.
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Campaña actualizada'))
+    await waitFor(() =>
+      expect(toast.warning).toHaveBeenCalledWith('Esta rama termina sin asignación automática.'),
+    )
+  })
+
+  it('resume varios warnings en un único toast.warning con conteo', async () => {
+    ;(campaignsApi.updateCampaign as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      id: 'c1',
+      warnings: [
+        { field: 'flow.nodes.a', code: 'BRANCH_WITHOUT_ASSIGNMENT', message: 'Rama A sin asignación.', severity: 'warning' },
+        { field: 'flow.nodes.b', code: 'BRANCH_WITHOUT_ASSIGNMENT', message: 'Rama B sin asignación.', severity: 'warning' },
+      ],
+    })
+
+    renderEdit()
+    await waitFor(() => expect(screen.getByRole('button', { name: /Guardar cambios/ })).toBeInTheDocument())
+    fireEvent.click(screen.getByRole('button', { name: /Guardar cambios/ }))
+
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith('2 avisos en el flujo (ej. ramas sin asignación)'))
+  })
+
+  it('no muestra toast.warning cuando la respuesta no trae warnings', async () => {
+    renderEdit()
+    await waitFor(() => expect(screen.getByRole('button', { name: /Guardar cambios/ })).toBeInTheDocument())
+    fireEvent.click(screen.getByRole('button', { name: /Guardar cambios/ }))
+    await waitFor(() => expect(campaignsApi.updateCampaign).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Campaña actualizada'))
+    expect(toast.warning).not.toHaveBeenCalled()
   })
 })
