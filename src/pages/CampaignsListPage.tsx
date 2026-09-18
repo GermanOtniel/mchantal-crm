@@ -38,8 +38,8 @@ export function CampaignsListPage() {
         <div className="rounded-lg border border-amber-300/60 bg-amber-50 p-4 text-sm text-amber-900">
           <p className="font-semibold">No hay campaña base configurada.</p>
           <p>
-            Sin campaña base, los leads sin origen coincidente quedarán huérfanos y no se
-            atenderán.{' '}
+            Sin campaña base, los leads que borren su folio del mensaje inicial quedarán
+            huérfanos y no recibirán atención.{' '}
             <button
               type="button"
               onClick={() => navigate('/campaigns/new?kind=base')}
