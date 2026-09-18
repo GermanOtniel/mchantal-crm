@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
+import { Checkbox } from '@/components/ui/checkbox'
 import { cn } from '@/lib/utils'
 import { fetchExecutives } from '@/lib/api/executives'
 import type { AssignmentDirective, PoolSelector } from '@/lib/matcher/types'
@@ -75,7 +76,7 @@ export function AssignmentBox({ node, categories, onAssignment, onSetOverrides }
       </div>
 
       {node.assignment?.mode === 'pool' && (
-        <PoolFields directive={node.assignment} storeAs={node.storeAs} coverageKeys={coverageKeys} onChange={(d) => onAssignment(d)} />
+        <PoolFields directive={node.assignment} storeAs={node.storeAs} coverageKeys={coverageKeys} onChange={(d) => onAssignment(d)} executives={activeExecs} />
       )}
       {node.assignment?.mode === 'executive' && (
         <div className="space-y-1.5">
@@ -150,11 +151,12 @@ export function AssignmentBox({ node, categories, onAssignment, onSetOverrides }
   )
 }
 
-export function PoolFields({ directive, storeAs, coverageKeys, onChange }: {
+export function PoolFields({ directive, storeAs, coverageKeys, onChange, executives }: {
   directive: Extract<AssignmentDirective, { mode: 'pool' }>
   storeAs: string
   coverageKeys: string[]
   onChange: (d: Extract<AssignmentDirective, { mode: 'pool' }>) => void
+  executives: { id: string; fullName: string }[]
 }) {
   const sel = directive.selector
   function setSelector(s: PoolSelector) { onChange({ ...directive, selector: s }) }
@@ -217,14 +219,32 @@ export function PoolFields({ directive, storeAs, coverageKeys, onChange }: {
       )}
       {sel.kind === 'executive_ids' && (
         <div className="space-y-1.5">
-          <Label htmlFor="ids-val">IDs de ejecutivos (separados por coma)</Label>
-          <Input
-            id="ids-val"
-            value={sel.ids.join(',')}
-            onChange={(e) => setSelector({ kind: 'executive_ids', ids: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })}
-            placeholder="u1, u2"
-            className="h-8"
-          />
+          <Label>Ejecutivos del pool</Label>
+          {executives.length > 0 ? (
+            <div className="max-h-40 overflow-y-auto rounded-md border border-surface-border bg-surface-card p-1">
+              {executives.map((e) => {
+                const checked = sel.ids.includes(e.id)
+                return (
+                  <label key={e.id} className="flex items-center gap-2 rounded px-2 py-1 text-sm text-text-base hover:bg-muted cursor-pointer">
+                    <Checkbox
+                      checked={checked}
+                      onCheckedChange={(c) => {
+                        const next = c ? [...sel.ids, e.id] : sel.ids.filter((id) => id !== e.id)
+                        setSelector({ kind: 'executive_ids', ids: next })
+                      }}
+                      aria-label={e.fullName}
+                    />
+                    <span>{e.fullName}</span>
+                  </label>
+                )
+              })}
+            </div>
+          ) : (
+            <p className="text-xs text-text-muted">No hay ejecutivos activos.</p>
+          )}
+          {executives.length > 0 && (
+            <p className="text-xs text-text-muted">{sel.ids.length} seleccionado(s).</p>
+          )}
         </div>
       )}
       <div className="space-y-1.5">
@@ -279,7 +299,7 @@ export function CategoryOverrideEditor({ storeAs, override, onChange, executives
         ))}
       </div>
       {override?.mode === 'pool' && (
-        <PoolFields directive={override} storeAs={storeAs} coverageKeys={coverageKeys} onChange={(d) => onChange(d)} />
+        <PoolFields directive={override} storeAs={storeAs} coverageKeys={coverageKeys} onChange={(d) => onChange(d)} executives={executives} />
       )}
       {override?.mode === 'executive' && (
         executives.length > 0 ? (
@@ -374,7 +394,7 @@ export function SimpleAssignmentBox({ value, onChange, storeAs, readOnly, inheri
       </div>
 
       {value?.mode === 'pool' && (
-        <PoolFields directive={value} storeAs={storeAs ?? ''} coverageKeys={coverageKeys} onChange={(d) => onChange(d)} />
+        <PoolFields directive={value} storeAs={storeAs ?? ''} coverageKeys={coverageKeys} onChange={(d) => onChange(d)} executives={activeExecs} />
       )}
       {value?.mode === 'executive' && (
         <div className="space-y-1.5">
