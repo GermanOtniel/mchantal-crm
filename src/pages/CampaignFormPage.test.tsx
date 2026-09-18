@@ -204,14 +204,13 @@ describe('CampaignFormPage — modo base', () => {
     await waitFor(() => expect(screen.getByLabelText(/Nombre/i)).toBeInTheDocument())
     fireEvent.change(screen.getByLabelText(/Nombre/i), { target: { value: 'Base orphans' } })
     fireEvent.click(screen.getByRole('button', { name: /Crear campaña/i }))
-    await waitFor(() =>
-      expect(campaignsApi.createCampaign).toHaveBeenCalledWith(
-        expect.objectContaining({ kind: 'base', name: 'Base orphans' }),
-      ),
-    )
+    await waitFor(() => expect(campaignsApi.createCampaign).toHaveBeenCalled())
     const callArg = vi.mocked(campaignsApi.createCampaign).mock.calls[0][0]
+    expect(callArg).toEqual(expect.objectContaining({ kind: 'base', name: 'Base orphans' }))
     expect(callArg).not.toHaveProperty('entryMessage')
     expect(callArg).not.toHaveProperty('origins')
+    expect(callArg).toHaveProperty('flowDefinition')
+    expect(callArg).toHaveProperty('kind', 'base')
   })
 
   it('editar base: oculta mensaje de entrada y orígenes', async () => {
@@ -227,5 +226,26 @@ describe('CampaignFormPage — modo base', () => {
     await waitFor(() => expect(screen.getByDisplayValue('Base orphans')).toBeInTheDocument())
     expect(screen.queryByLabelText(/Mensaje del lead/i)).not.toBeInTheDocument()
     expect(screen.queryByLabelText(/Plataformas/i)).not.toBeInTheDocument()
+  })
+
+  it('editar base: al guardar envía solo name + flowDefinition (sin entryMessage ni origins)', async () => {
+    vi.mocked(campaignsApi.fetchCampaign).mockResolvedValue({
+      ...mockCampaign,
+      id: 'b1',
+      kind: 'base',
+      entryMessage: '',
+      origins: [],
+      name: 'Base orphans',
+    })
+    renderEdit()
+    await waitFor(() => expect(screen.getByRole('button', { name: /Guardar cambios/i })).toBeInTheDocument())
+    fireEvent.click(screen.getByRole('button', { name: /Guardar cambios/i }))
+    await waitFor(() => expect(campaignsApi.updateCampaign).toHaveBeenCalled())
+    const [idArg, payloadArg] = vi.mocked(campaignsApi.updateCampaign).mock.calls[0]
+    expect(idArg).toBe('c1')
+    expect(payloadArg).toHaveProperty('name')
+    expect(payloadArg).toHaveProperty('flowDefinition')
+    expect(payloadArg).not.toHaveProperty('entryMessage')
+    expect(payloadArg).not.toHaveProperty('origins')
   })
 })

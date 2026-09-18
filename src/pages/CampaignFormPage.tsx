@@ -61,7 +61,7 @@ export function CampaignFormPage() {
 
   useEffect(() => {
     if (!isEdit || !campaignQuery.data) return
-    if (campaignQuery.data.kind === 'base') setIsBase(true)
+    setIsBase(campaignQuery.data.kind === 'base')
     if (initializedFor.current === id) return
     initializedFor.current = id ?? null
     setName(campaignQuery.data.name)
@@ -71,7 +71,7 @@ export function CampaignFormPage() {
   }, [isEdit, campaignQuery.data, id])
 
   const createMutation = useMutation({
-    mutationFn: (payload: Parameters<typeof createCampaign>[0]) => createCampaign(payload),
+    mutationFn: createCampaign,
     onSuccess: (campaign) => {
       toast.success('Campaña creada')
       if (campaign.warnings && campaign.warnings.length > 0) {
@@ -124,7 +124,11 @@ export function CampaignFormPage() {
           : { name, entryMessage, flowDefinition: flow as unknown as Record<string, unknown>, origins: platforms },
       })
     } else {
-      createMutation.mutate(isBase ? { name, kind: 'base' } : { name, entryMessage, origins: platforms })
+      createMutation.mutate(
+        isBase
+          ? { name, kind: 'base', flowDefinition: flow as unknown as Record<string, unknown> }
+          : { name, entryMessage, origins: platforms },
+      )
     }
   }
 
