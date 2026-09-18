@@ -35,7 +35,7 @@ export function CampaignsListPage() {
       </div>
 
       {!isLoading && !hasBase && (
-        <div className="rounded-lg border border-amber-300/60 bg-amber-50 p-4 text-sm text-amber-900">
+        <div className="rounded-lg border border-warning/60 bg-warning-bg p-4 text-sm text-warning space-y-1">
           <p className="font-semibold">No hay campaña base configurada.</p>
           <p>
             Sin campaña base, los leads que borren su folio del mensaje inicial quedarán
