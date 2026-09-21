@@ -8,15 +8,17 @@ export type Campaign = {
   entryMessage: string
   flowDefinition: Record<string, unknown>
   origins: string[]
+  kind: 'base' | 'normal'
   createdAt: string
   updatedAt: string
 }
 
 export type CreateCampaignPayload = {
   name: string
-  entryMessage: string
+  entryMessage?: string
   flowDefinition?: Record<string, unknown>
   origins?: string[]
+  kind?: 'base' | 'normal'
 }
 export type UpdateCampaignPayload = Partial<{
   name: string

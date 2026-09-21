@@ -27,6 +27,7 @@ const mockCampaign = {
   entryMessage: 'Hola, mi folio es {{folio}}',
   flowDefinition: validFlow,
   origins: ['Facebook'],
+  kind: 'normal' as const,
   createdAt: '2026-01-01T00:00:00Z',
   updatedAt: '2026-01-01T00:00:00Z',
 }
@@ -53,6 +54,19 @@ function renderEdit() {
       <MemoryRouter initialEntries={['/campaigns/c1/edit']}>
         <Routes>
           <Route path="/campaigns/:id/edit" element={<CampaignFormPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+function renderCreateBase() {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter initialEntries={['/campaigns/new?kind=base']}>
+        <Routes>
+          <Route path="/campaigns/new" element={<CampaignFormPage />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -169,5 +183,69 @@ describe('CampaignFormPage — warnings post-guardado', () => {
     await waitFor(() => expect(campaignsApi.updateCampaign).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Campaña actualizada'))
     expect(toast.warning).not.toHaveBeenCalled()
+  })
+})
+
+describe('CampaignFormPage — modo base', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('crear base (?kind=base): oculta mensaje de entrada y orígenes', async () => {
+    renderCreateBase()
+    // Wait for the form to render (the name input is always present)
+    await waitFor(() => expect(screen.getByLabelText(/Nombre/i)).toBeInTheDocument())
+    expect(screen.queryByLabelText(/Mensaje del lead/i)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/Plataformas/i)).not.toBeInTheDocument()
+  })
+
+  it('crear base: envía kind=base sin entryMessage ni origins', async () => {
+    renderCreateBase()
+    await waitFor(() => expect(screen.getByLabelText(/Nombre/i)).toBeInTheDocument())
+    fireEvent.change(screen.getByLabelText(/Nombre/i), { target: { value: 'Base orphans' } })
+    fireEvent.click(screen.getByRole('button', { name: /Crear campaña/i }))
+    await waitFor(() => expect(campaignsApi.createCampaign).toHaveBeenCalled())
+    const callArg = vi.mocked(campaignsApi.createCampaign).mock.calls[0][0]
+    expect(callArg).toEqual(expect.objectContaining({ kind: 'base', name: 'Base orphans' }))
+    expect(callArg).not.toHaveProperty('entryMessage')
+    expect(callArg).not.toHaveProperty('origins')
+    expect(callArg).toHaveProperty('flowDefinition')
+    expect(callArg).toHaveProperty('kind', 'base')
+  })
+
+  it('editar base: oculta mensaje de entrada y orígenes', async () => {
+    vi.mocked(campaignsApi.fetchCampaign).mockResolvedValue({
+      ...mockCampaign,
+      id: 'b1',
+      kind: 'base',
+      entryMessage: '',
+      origins: [],
+      name: 'Base orphans',
+    })
+    renderEdit()
+    await waitFor(() => expect(screen.getByDisplayValue('Base orphans')).toBeInTheDocument())
+    expect(screen.queryByLabelText(/Mensaje del lead/i)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/Plataformas/i)).not.toBeInTheDocument()
+  })
+
+  it('editar base: al guardar envía solo name + flowDefinition (sin entryMessage ni origins)', async () => {
+    vi.mocked(campaignsApi.fetchCampaign).mockResolvedValue({
+      ...mockCampaign,
+      id: 'b1',
+      kind: 'base',
+      entryMessage: '',
+      origins: [],
+      name: 'Base orphans',
+    })
+    renderEdit()
+    await waitFor(() => expect(screen.getByRole('button', { name: /Guardar cambios/i })).toBeInTheDocument())
+    fireEvent.click(screen.getByRole('button', { name: /Guardar cambios/i }))
+    await waitFor(() => expect(campaignsApi.updateCampaign).toHaveBeenCalled())
+    const [idArg, payloadArg] = vi.mocked(campaignsApi.updateCampaign).mock.calls[0]
+    expect(idArg).toBe('c1')
+    expect(payloadArg).toHaveProperty('name')
+    expect(payloadArg).toHaveProperty('flowDefinition')
+    expect(payloadArg).not.toHaveProperty('entryMessage')
+    expect(payloadArg).not.toHaveProperty('origins')
   })
 })

@@ -11,6 +11,12 @@ vi.mock('@/lib/api/campaigns', async (importOriginal) => {
   return { ...actual, fetchCampaigns: vi.fn() }
 })
 
+const mockNavigate = vi.fn()
+vi.mock('react-router-dom', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('react-router-dom')>()
+  return { ...actual, useNavigate: () => mockNavigate }
+})
+
 function mkCampaign(over: Partial<Campaign> = {}): Campaign {
   return {
     id: 'c1',
@@ -19,6 +25,7 @@ function mkCampaign(over: Partial<Campaign> = {}): Campaign {
     entryMessage: 'Hola {{folio}}',
     flowDefinition: { nodes: {} },
     origins: ['Facebook', 'Instagram'],
+    kind: 'normal',
     createdAt: '2026-01-01T00:00:00Z',
     updatedAt: '2026-01-01T00:00:00Z',
     ...over,
@@ -54,5 +61,60 @@ describe('CampaignsListPage — columna Plataformas', () => {
     renderPage()
     await waitFor(() => expect(screen.getByText('Plataformas')).toBeInTheDocument())
     expect(screen.getByText('0')).toBeInTheDocument()
+  })
+})
+
+describe('CampaignsListPage — campaña base', () => {
+  it('muestra banner de aviso cuando no hay campaña base', async () => {
+    vi.mocked(campaignsApi.fetchCampaigns).mockResolvedValue([mkCampaign({ kind: 'normal' })])
+    renderPage()
+    expect(await screen.findByText(/No hay campaña base configurada/i)).toBeInTheDocument()
+  })
+
+  it('no muestra banner cuando existe una campaña base', async () => {
+    vi.mocked(campaignsApi.fetchCampaigns).mockResolvedValue([
+      mkCampaign({ id: 'b1', kind: 'base', name: 'Base', entryMessage: '', origins: [] }),
+      mkCampaign({ id: 'c1', kind: 'normal' }),
+    ])
+    renderPage()
+    await waitFor(() => expect(screen.getByText('Demo')).toBeInTheDocument())
+    expect(screen.queryByText(/No hay campaña base configurada/i)).not.toBeInTheDocument()
+  })
+
+  it('muestra badge Base en la fila de la campaña base', async () => {
+    vi.mocked(campaignsApi.fetchCampaigns).mockResolvedValue([
+      mkCampaign({ id: 'b1', kind: 'base', name: 'Orphans fallback', entryMessage: '', origins: [] }),
+    ])
+    renderPage()
+    expect(await screen.findByText('Orphans fallback')).toBeInTheDocument()
+    expect(screen.getByText('Base')).toBeInTheDocument()
+  })
+
+  it('botón Nueva campaña lleva a ?kind=base cuando no hay base', async () => {
+    vi.mocked(campaignsApi.fetchCampaigns).mockResolvedValue([mkCampaign({ kind: 'normal' })])
+    renderPage()
+    await screen.findByText('Demo')
+    const btn = screen.getByRole('button', { name: /Nueva campaña/i })
+    btn.click()
+    expect(mockNavigate).toHaveBeenCalledWith('/campaigns/new?kind=base')
+  })
+
+  it('botón Nueva campaña lleva a /campaigns/new cuando ya hay base', async () => {
+    vi.mocked(campaignsApi.fetchCampaigns).mockResolvedValue([
+      mkCampaign({ id: 'b1', kind: 'base', name: 'Orphans fallback', entryMessage: '', origins: [] }),
+    ])
+    renderPage()
+    await screen.findByText('Orphans fallback')
+    const btn = screen.getByRole('button', { name: /Nueva campaña/i })
+    btn.click()
+    expect(mockNavigate).toHaveBeenCalledWith('/campaigns/new')
+  })
+
+  it('el banner tiene un enlace "Crear campaña base" que navega a ?kind=base', async () => {
+    vi.mocked(campaignsApi.fetchCampaigns).mockResolvedValue([mkCampaign({ kind: 'normal' })])
+    renderPage()
+    const link = await screen.findByRole('button', { name: /Crear campaña base/i })
+    link.click()
+    expect(mockNavigate).toHaveBeenCalledWith('/campaigns/new?kind=base')
   })
 })
