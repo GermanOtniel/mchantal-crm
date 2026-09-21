@@ -13,12 +13,15 @@ vi.mock('@/lib/api/auth', () => ({
   getApiErrorMessage: vi.fn((_e: unknown, fallback: string) => fallback),
 }))
 
-function renderDialog(leadStatus: string = 'new') {
+function renderDialog(
+  leadStatus: string = 'new',
+  siblings: { campaignName: string; assignedExecutiveName: string }[] = [],
+) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   const lead = { id: 'l1', status: leadStatus }
   return render(
     <QueryClientProvider client={qc}>
-      <LeadStatusDialog lead={lead} open={true} onOpenChange={() => {}} />
+      <LeadStatusDialog lead={lead} open={true} onOpenChange={() => {}} siblings={siblings} />
     </QueryClientProvider>,
   )
 }
@@ -61,5 +64,20 @@ describe('LeadStatusDialog', () => {
     await userEvent.click(screen.getByRole('button', { name: /guardar/i }))
     await waitFor(() => expect(leadsApi.changeLeadStatus).toHaveBeenCalledWith('l1', { status: 'qualified', reason: 'Cualificado tras llamada' }))
     expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  it('muestra aviso de coordinación cuando hay siblings asignados a otros ejecutivos', () => {
+    renderDialog('new', [
+      { campaignName: 'Campaña B', assignedExecutiveName: 'Juan Pérez' },
+      { campaignName: 'Campaña C', assignedExecutiveName: 'María Gómez' },
+    ])
+    expect(screen.getByText(/otros leads en curso/i)).toBeInTheDocument()
+    expect(screen.getByText('Campaña B — Juan Pérez')).toBeInTheDocument()
+    expect(screen.getByText('Campaña C — María Gómez')).toBeInTheDocument()
+  })
+
+  it('no muestra aviso cuando no hay siblings', () => {
+    renderDialog('new', [])
+    expect(screen.queryByText(/otros leads en curso/i)).not.toBeInTheDocument()
   })
 })

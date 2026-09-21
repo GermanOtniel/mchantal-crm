@@ -74,6 +74,7 @@ export type LeadDetail = {
   flowState: 'active' | 'paused' | 'completed' | null
   conversationId: string | null
   answers: LeadQAItem[]
+  siblings: { campaignName: string; assignedExecutiveName: string }[]
 }
 export type LeadEvent = {
   id: string
