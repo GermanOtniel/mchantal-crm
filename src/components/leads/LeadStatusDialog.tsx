@@ -23,9 +23,10 @@ interface Props {
   open: boolean
   onOpenChange: (open: boolean) => void
   onChanged?: () => void
+  siblings?: { campaignName: string; assignedExecutiveName: string }[]
 }
 
-export function LeadStatusDialog({ lead, open, onOpenChange, onChanged }: Props) {
+export function LeadStatusDialog({ lead, open, onOpenChange, onChanged, siblings }: Props) {
   const queryClient = useQueryClient()
   const available = ALL_STATUSES.filter((s) => s !== lead.status)
   const [status, setStatus] = useState(available[0] ?? '')
@@ -77,6 +78,21 @@ export function LeadStatusDialog({ lead, open, onOpenChange, onChanged }: Props)
           className="space-y-4"
           noValidate
         >
+          {siblings && siblings.length > 0 && (
+            <div className="rounded-lg border border-warning/30 bg-warning/5 p-3 text-sm">
+              <p className="font-medium text-warning">
+                Este contacto tiene otros leads en curso atendidos por otros ejecutivos:
+              </p>
+              <ul className="mt-1 list-disc pl-5 text-text-base">
+                {siblings.map((s) => (
+                  <li key={`${s.campaignName}-${s.assignedExecutiveName}`}>
+                    {s.campaignName} — {s.assignedExecutiveName}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1 text-text-muted">Considera avisarles antes de cambiar el estatus.</p>
+            </div>
+          )}
           <div className="space-y-2">
             <Label htmlFor="status-select">Estatus</Label>
             <select

@@ -131,6 +131,7 @@ export function LeadAttendHeader({ lead, onMutated }: LeadAttendHeaderProps) {
           lead={{ id: lead.id, status: lead.status }}
           open={statusOpen}
           onOpenChange={setStatusOpen}
+          siblings={lead.siblings}
         />
       )}
     </div>
