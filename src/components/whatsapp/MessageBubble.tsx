@@ -78,10 +78,18 @@ export function MessageBubble({ message }: MessageBubbleProps) {
           </div>
         )}
 
-        {/* Text or caption — only show text paragraph if there's actual text,
-            or if it's a plain text message (no media) */}
+        {/* Text, caption, or media placeholder fallback */}
         {(!hasImage && !hasDocument) && (
-          <p className="whitespace-pre-wrap break-words">{text}</p>
+          <>
+            {(message.mediaType === 'image' || message.mediaType === 'document') && !message.mediaUrl ? (
+              <p className="flex items-center gap-1.5 whitespace-pre-wrap break-words opacity-60">
+                <FileText className="size-4 shrink-0" />
+                <span>{message.mediaFileName ?? `[${message.mediaType}]`}</span>
+              </p>
+            ) : (
+              <p className="whitespace-pre-wrap break-words">{text}</p>
+            )}
+          </>
         )}
         {(hasImage || hasDocument) && message.mediaCaption && (
           <p className="whitespace-pre-wrap break-words">{message.mediaCaption}</p>
