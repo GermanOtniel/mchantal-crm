@@ -13,8 +13,8 @@ export function NotificationBell() {
   const canAttendLeads = usePermission(PERMISSIONS.LEADS_ATTEND)
   const { data: unreadCount } = useUnreadCount()
   const [open, setOpen] = useState(false)
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null)
   const btnRef = useRef<HTMLButtonElement>(null)
-  const panelRef = useRef<HTMLDivElement>(null)
 
   const { data } = useQuery({
     queryKey: ['leads', { needsReply: true, sortBy: 'lastMessageReceivedAt', sortOrder: 'desc' as const, pageSize: 20 }],
@@ -31,13 +31,11 @@ export function NotificationBell() {
   useEffect(() => {
     if (!open) return
     const handleClick = (e: MouseEvent) => {
-      if (
-        panelRef.current &&
-        !panelRef.current.contains(e.target as Node) &&
-        btnRef.current &&
-        !btnRef.current.contains(e.target as Node)
-      ) {
-        setOpen(false)
+      if (btnRef.current && !btnRef.current.contains(e.target as Node)) {
+        const panel = document.getElementById('notification-panel')
+        if (panel && !panel.contains(e.target as Node)) {
+          setOpen(false)
+        }
       }
     }
     const close = () => setOpen(false)
@@ -56,11 +54,27 @@ export function NotificationBell() {
   const count = unreadCount ?? 0
   const items = data?.items ?? []
 
+  function toggle() {
+    if (open) {
+      setOpen(false)
+      return
+    }
+    const el = btnRef.current
+    if (!el) return
+    const r = el.getBoundingClientRect()
+    const PANEL_W = 288 // w-72
+    const PANEL_H = 400 // max-h-80 + header
+    const top = window.innerHeight - r.bottom < PANEL_H + 16 ? r.top - PANEL_H : r.bottom + 4
+    const left = Math.min(r.right + 8, window.innerWidth - PANEL_W - 8)
+    setPos({ top, left })
+    setOpen(true)
+  }
+
   return (
-    <div className="relative">
+    <>
       <button
         ref={btnRef}
-        onClick={() => setOpen((v) => !v)}
+        onClick={toggle}
         className="relative p-1.5 rounded-md hover:bg-white/10 transition-colors text-white/60 hover:text-white"
         aria-label="Notificaciones"
       >
@@ -71,43 +85,52 @@ export function NotificationBell() {
           </span>
         )}
       </button>
-      {open && (
-        <div
-          ref={panelRef}
-          className="absolute right-0 top-full mt-2 w-72 rounded-lg border border-white/10 bg-[#281c2e] shadow-xl z-50 overflow-hidden"
-        >
-          <div className="px-3 py-2 border-b border-white/10 text-xs font-semibold uppercase tracking-wide text-white/50">
-            Requieren respuesta
+      {open && pos && (
+        <>
+          <button
+            className="fixed inset-0 z-40 cursor-default"
+            aria-hidden
+            tabIndex={-1}
+            onClick={() => setOpen(false)}
+          />
+          <div
+            id="notification-panel"
+            style={{ top: pos.top, left: pos.left }}
+            className="fixed z-50 w-72 rounded-lg border border-white/10 bg-[#281c2e] shadow-xl overflow-hidden"
+          >
+            <div className="px-3 py-2 border-b border-white/10 text-xs font-semibold uppercase tracking-wide text-white/50">
+              Requieren respuesta
+            </div>
+            {items.length === 0 ? (
+              <div className="px-3 py-6 text-center text-sm text-white/40">
+                No hay mensajes pendientes
+              </div>
+            ) : (
+              <div className="max-h-80 overflow-y-auto">
+                {items.map((lead) => (
+                  <button
+                    key={lead.id}
+                    onClick={() => {
+                      setOpen(false)
+                      navigate(`/leads/${lead.id}/attend`)
+                    }}
+                    className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-white/[0.07] transition-colors"
+                  >
+                    <div className="flex-1 overflow-hidden">
+                      <p className="text-sm text-white truncate">
+                        {lead.contactName ?? lead.folio ?? lead.contactWaId}
+                      </p>
+                      <p className="text-xs text-white/40">
+                        {relativeTime(lead.lastMessageReceivedAt)}
+                      </p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
-          {items.length === 0 ? (
-            <div className="px-3 py-6 text-center text-sm text-white/40">
-              No hay mensajes pendientes
-            </div>
-          ) : (
-            <div className="max-h-80 overflow-y-auto">
-              {items.map((lead) => (
-                <button
-                  key={lead.id}
-                  onClick={() => {
-                    setOpen(false)
-                    navigate(`/leads/${lead.id}/attend`)
-                  }}
-                  className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-white/[0.07] transition-colors"
-                >
-                  <div className="flex-1 overflow-hidden">
-                    <p className="text-sm text-white truncate">
-                      {lead.contactName ?? lead.folio ?? lead.contactWaId}
-                    </p>
-                    <p className="text-xs text-white/40">
-                      {relativeTime(lead.lastMessageReceivedAt)}
-                    </p>
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        </>
       )}
-    </div>
+    </>
   )
 }
