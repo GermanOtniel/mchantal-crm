@@ -1,11 +1,13 @@
-import { BarChart3, ChevronLeft, ChevronRight, LogOut, Megaphone, BookOpen, Users, Inbox, ShieldCheck, UserCog } from 'lucide-react'
+import { BarChart3, ChevronLeft, ChevronRight, LogOut, Megaphone, BookOpen, Users, Inbox, ShieldCheck, UserCog, Settings } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useUIStore } from '@/store/uiStore'
 import { useAuthStore } from '@/store/authStore'
 import { queryClient } from '@/lib/queryClient'
-import { useNavigate, NavLink } from 'react-router-dom'
+import { useNavigate, NavLink, Link } from 'react-router-dom'
 import { usePermission } from '@/hooks/usePermission'
 import { PERMISSIONS } from '@/lib/rbac/permissions'
+import { useUnreadCount } from '@/hooks/useUnreadCount'
+import { NotificationBell } from '@/components/notifications/NotificationBell'
 
 const itemClass = (isActive: boolean) =>
   cn(
@@ -27,7 +29,9 @@ export function Sidebar() {
   const canExecutives = usePermission(PERMISSIONS.USERS_MANAGE)
   const canRoles = usePermission(PERMISSIONS.ROLES_MANAGE)
   const canUsers = usePermission(PERMISSIONS.USERS_MANAGE)
+  const canAttendLeads = usePermission(PERMISSIONS.LEADS_ATTEND)
   const showSettings = canRoles || canUsers
+  const { data: unreadCount } = useUnreadCount()
 
   function handleLogout() {
     const refresh = localStorage.getItem('mc_refresh')
@@ -56,6 +60,7 @@ export function Sidebar() {
             <p className="text-sm font-medium text-white truncate">Madame Chantal</p>
           </div>
         )}
+        {canAttendLeads && <NotificationBell />}
         <button
           onClick={toggleSidebar}
           className="ml-auto p-1.5 rounded-md hover:bg-white/10 transition-colors text-white/60 hover:text-white"
@@ -81,7 +86,16 @@ export function Sidebar() {
         {canLeads && (
           <NavLink to="/leads" className={({ isActive }) => itemClass(isActive)}>
             <Inbox size={16} className="shrink-0" />
-            {!sidebarCollapsed && <span>Leads</span>}
+            {!sidebarCollapsed && (
+              <span className="flex items-center gap-2">
+                Leads
+                {canAttendLeads && unreadCount != null && unreadCount > 0 && (
+                  <span className="bg-[#f93d85] text-white text-[10px] font-medium rounded-full px-1.5 leading-4">
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </span>
+                )}
+              </span>
+            )}
           </NavLink>
         )}
         {canDictionaries && (
@@ -131,7 +145,23 @@ export function Sidebar() {
                 {user.roles?.[0]?.name ?? 'Usuario'}
               </p>
             </div>
+            <Link
+              to="/settings"
+              className="p-1.5 rounded-md text-white/40 hover:text-white hover:bg-white/10 transition-colors shrink-0"
+              aria-label="Configuración"
+            >
+              <Settings size={16} />
+            </Link>
           </div>
+        )}
+        {sidebarCollapsed && (
+          <Link
+            to="/settings"
+            className="flex items-center justify-center w-full py-2 rounded-lg text-white/40 hover:text-white hover:bg-white/[0.07] transition-colors"
+            aria-label="Configuración"
+          >
+            <Settings size={16} />
+          </Link>
         )}
         <button
           onClick={handleLogout}

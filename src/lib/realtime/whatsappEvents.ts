@@ -16,6 +16,9 @@ export type ConversationUpdatedPayload = {
   lastMessageAt: string
   lastMessageDirection: 'inbound' | 'outbound'
   needsReply: boolean
+  leadId: string | null
+  contactName: string | null
+  contactWaId: string
 }
 
 export type WhatsAppRealtimeEventType =

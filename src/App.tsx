@@ -18,6 +18,7 @@ import { LeadsPage } from '@/pages/LeadsPage'
 import { LeadAttendPage } from '@/pages/LeadAttendPage'
 import { RolesPage } from '@/pages/RolesPage'
 import { UsersPage } from '@/pages/UsersPage'
+import { SettingsPage } from '@/pages/SettingsPage'
 
 function PrivateRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated } = useAuthStore()
@@ -106,6 +107,14 @@ export default function App() {
             <RequirePermission permission={PERMISSIONS.LEADS_ATTEND}>
               <LeadAttendPage />
             </RequirePermission>
+          }
+        />
+        <Route
+          path="settings"
+          element={
+            <PrivateRoute>
+              <SettingsPage />
+            </PrivateRoute>
           }
         />
         <Route
