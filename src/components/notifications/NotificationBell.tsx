@@ -107,25 +107,45 @@ export function NotificationBell() {
               </div>
             ) : (
               <div className="max-h-80 overflow-y-auto">
-                {items.map((lead) => (
-                  <button
-                    key={lead.id}
-                    onClick={() => {
-                      setOpen(false)
-                      navigate(`/leads/${lead.id}/attend`)
-                    }}
-                    className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-white/[0.07] transition-colors"
-                  >
-                    <div className="flex-1 overflow-hidden">
-                      <p className="text-sm text-white truncate">
-                        {lead.contactName ?? lead.folio ?? lead.contactWaId}
-                      </p>
-                      <p className="text-xs text-white/40">
-                        {relativeTime(lead.lastMessageReceivedAt)}
-                      </p>
-                    </div>
-                  </button>
-                ))}
+                {items.map((lead) => {
+                  const displayName = lead.contactName ?? lead.folio ?? lead.contactWaId
+                  const initial = (lead.contactName ?? lead.folio ?? '?').charAt(0).toUpperCase()
+                  return (
+                    <button
+                      key={lead.id}
+                      onClick={() => {
+                        setOpen(false)
+                        navigate(`/leads/${lead.id}/attend`)
+                      }}
+                      className="flex w-full items-start gap-2.5 px-3 py-2.5 text-left hover:bg-white/[0.07] transition-colors border-b border-white/[0.04] last:border-0"
+                    >
+                      <div className="w-8 h-8 rounded-full bg-[#f93d85]/30 flex items-center justify-center text-xs font-medium text-[#f93d85] shrink-0">
+                        {initial}
+                      </div>
+                      <div className="flex-1 overflow-hidden min-w-0">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <p className="text-sm text-white truncate font-medium">
+                            {displayName}
+                          </p>
+                          <span className="text-[10px] text-white/40 shrink-0">
+                            {relativeTime(lead.lastMessageReceivedAt)}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 mt-0.5">
+                          {lead.folio && (
+                            <code className="text-[10px] text-white/40">{lead.folio}</code>
+                          )}
+                          {lead.folio && lead.campaignName && (
+                            <span className="text-[10px] text-white/20">·</span>
+                          )}
+                          <span className="text-[10px] text-white/40 truncate">
+                            {lead.campaignName}
+                          </span>
+                        </div>
+                      </div>
+                    </button>
+                  )
+                })}
               </div>
             )}
           </div>
