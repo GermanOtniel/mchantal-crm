@@ -1,8 +1,14 @@
-import { FileText, Download, Loader2 } from 'lucide-react'
+import { useState } from 'react'
+import { FileText, Download, Loader2, ExternalLink, X } from 'lucide-react'
 import type { Message } from '@/lib/api/whatsapp'
 import { formatMessageTime } from '@/lib/formatRelativeTime'
 import { cn } from '@/lib/utils'
 import { MessageStatusIcon } from './MessageStatusIcon'
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+} from '@/components/ui/dialog'
 
 interface MessageBubbleProps {
   message: Message
@@ -15,6 +21,7 @@ export function MessageBubble({ message }: MessageBubbleProps) {
   const hasImage = message.mediaType === 'image' && message.mediaUrl
   const hasDocument = message.mediaType === 'document' && message.mediaUrl
   const isPending = message.status === 'pending'
+  const [lightboxOpen, setLightboxOpen] = useState(false)
 
   return (
     <div
@@ -31,15 +38,36 @@ export function MessageBubble({ message }: MessageBubbleProps) {
             : 'rounded-bl-md border border-surface-border bg-surface-card text-text-base',
         )}
       >
-        {/* Image media */}
+        {/* Image media — click opens lightbox */}
         {hasImage && (
           <div className="relative mb-1">
-            <img
-              src={message.mediaUrl!}
-              alt={message.mediaCaption ?? 'Imagen'}
-              className={cn('max-h-64 w-full rounded-lg object-cover', isPending && 'opacity-60')}
-              loading="lazy"
-            />
+            <button
+              type="button"
+              onClick={() => !isPending && setLightboxOpen(true)}
+              className="block w-full cursor-zoom-in disabled:cursor-default"
+              disabled={isPending}
+            >
+              <img
+                src={message.mediaUrl!}
+                alt={message.mediaCaption ?? 'Imagen'}
+                className={cn('max-h-64 w-full rounded-lg object-cover', isPending && 'opacity-60')}
+                loading="lazy"
+              />
+            </button>
+            {!isPending && (
+              <a
+                href={message.mediaUrl!}
+                download={message.mediaFileName ?? undefined}
+                className={cn(
+                  'absolute right-1.5 top-1.5 flex size-7 items-center justify-center rounded-full bg-black/50 text-white opacity-0 transition-opacity hover:bg-black/70',
+                  'group-hover:opacity-100',
+                )}
+                aria-label="Descargar imagen"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <Download className="size-3.5" />
+              </a>
+            )}
             {isPending && (
               <div className="absolute inset-0 flex items-center justify-center">
                 <Loader2 className="size-6 animate-spin text-white drop-shadow" />
@@ -48,16 +76,12 @@ export function MessageBubble({ message }: MessageBubbleProps) {
           </div>
         )}
 
-        {/* Document media */}
+        {/* Document media — card with download + open buttons */}
         {hasDocument && (
           <div className="relative mb-1">
-            <a
-              href={message.mediaUrl!}
-              download={message.mediaFileName ?? undefined}
-              target="_blank"
-              rel="noopener noreferrer"
+            <div
               className={cn(
-                'flex items-center gap-2 rounded-lg border p-2 text-xs no-underline',
+                'flex items-center gap-2 rounded-lg border p-2 text-xs',
                 isOutbound
                   ? 'border-white/20 bg-white/10 text-white'
                   : 'border-surface-border bg-surface-hover text-text-base',
@@ -68,8 +92,34 @@ export function MessageBubble({ message }: MessageBubbleProps) {
               <span className="truncate font-medium">
                 {message.mediaFileName ?? 'documento.pdf'}
               </span>
-              <Download className="ml-auto size-4 shrink-0 opacity-60" />
-            </a>
+              {!isPending && (
+                <div className="ml-auto flex shrink-0 items-center gap-1">
+                  <a
+                    href={message.mediaUrl!}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={cn(
+                      'flex size-6 items-center justify-center rounded transition-colors',
+                      isOutbound ? 'hover:bg-white/20' : 'hover:bg-surface-border',
+                    )}
+                    aria-label="Abrir en pestaña nueva"
+                  >
+                    <ExternalLink className="size-3.5" />
+                  </a>
+                  <a
+                    href={message.mediaUrl!}
+                    download={message.mediaFileName ?? undefined}
+                    className={cn(
+                      'flex size-6 items-center justify-center rounded transition-colors',
+                      isOutbound ? 'hover:bg-white/20' : 'hover:bg-surface-border',
+                    )}
+                    aria-label="Descargar archivo"
+                  >
+                    <Download className="size-3.5" />
+                  </a>
+                </div>
+              )}
+            </div>
             {isPending && (
               <div className="absolute inset-0 flex items-center justify-center">
                 <Loader2 className={cn('size-5 animate-spin', isOutbound ? 'text-white' : 'text-text-muted')} />
@@ -105,6 +155,50 @@ export function MessageBubble({ message }: MessageBubbleProps) {
           {isOutbound && <MessageStatusIcon status={message.status} />}
         </div>
       </div>
+
+      {/* Lightbox dialog for images */}
+      {hasImage && (
+        <Dialog open={lightboxOpen} onOpenChange={setLightboxOpen}>
+          <DialogContent
+            className="max-w-[90vw] max-h-[90vh] border-surface-border bg-black/90 p-0 sm:max-w-[800px]"
+            showCloseButton={false}
+          >
+            <DialogTitle className="sr-only">
+              {message.mediaFileName ?? 'Imagen'}
+            </DialogTitle>
+            <div className="relative flex items-center justify-center">
+              <img
+                src={message.mediaUrl!}
+                alt={message.mediaCaption ?? message.mediaFileName ?? 'Imagen'}
+                className="max-h-[85vh] max-w-full rounded-lg object-contain"
+              />
+              <div className="absolute right-3 top-3 flex gap-2">
+                <a
+                  href={message.mediaUrl!}
+                  download={message.mediaFileName ?? undefined}
+                  className="flex size-9 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-sm transition-colors hover:bg-white/30"
+                  aria-label="Descargar imagen"
+                >
+                  <Download className="size-4" />
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setLightboxOpen(false)}
+                  className="flex size-9 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-sm transition-colors hover:bg-white/30"
+                  aria-label="Cerrar"
+                >
+                  <X className="size-4" />
+                </button>
+              </div>
+            </div>
+            {message.mediaCaption && (
+              <p className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-lg bg-black/60 px-4 py-1.5 text-sm text-white backdrop-blur-sm">
+                {message.mediaCaption}
+              </p>
+            )}
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   )
 }
