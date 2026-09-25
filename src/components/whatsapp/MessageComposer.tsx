@@ -180,7 +180,7 @@ export function MessageComposer({ conversationId, campaignId }: MessageComposerP
 
       <form
         onSubmit={handleSubmit}
-        className="flex items-end gap-2 border-t border-surface-border bg-surface-card p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4"
+        className="flex items-end gap-2 border-t border-surface-border bg-surface-card p-3 pb-2 sm:p-4"
       >
         {campaignId && (
           <Button

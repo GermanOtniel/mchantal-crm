@@ -53,7 +53,7 @@ export function AppLayout() {
           sidebarCollapsed ? 'ml-[68px]' : 'ml-[240px]',
         )}
       >
-        <div className="min-h-full p-6">
+        <div className="min-h-full p-6 pb-2">
           <Outlet />
         </div>
       </main>
