@@ -6,6 +6,8 @@ import { useUIStore } from '@/store/uiStore'
 import { useAuthStore } from '@/store/authStore'
 import { fetchMe } from '@/lib/api/auth'
 import { authUserToSessionUser } from '@/store/authStore'
+import { useNotificationsStore } from '@/store/notificationsStore'
+import { useWhatsAppRealtime } from '@/hooks/useWhatsAppRealtime'
 import { cn } from '@/lib/utils'
 import { Loader2 } from 'lucide-react'
 
@@ -13,6 +15,14 @@ export function AppLayout() {
   const { sidebarCollapsed } = useUIStore()
   const token = useAuthStore((s) => s.token)
   const [bootstrapped, setBootstrapped] = useState(!token)
+
+  // Load notification preferences on mount
+  useEffect(() => {
+    useNotificationsStore.getState().loadPrefs()
+  }, [])
+
+  // Global SSE connection — handles leads invalidation, unread count, browser notifications
+  useWhatsAppRealtime({})
 
   // Al montar: si hay token, refresca la sesión desde /me para sincronizar
   // roles/permisos (cambios hechos vía CLI o admin UI) sin forzar relogin.

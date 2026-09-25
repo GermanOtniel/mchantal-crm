@@ -27,6 +27,8 @@ export function createOptimisticMessage(
     mediaType: null,
     mediaCaption: null,
     mediaFileName: null,
+    leadId: null,
+    contactName: null,
   }
 }
 
@@ -51,6 +53,8 @@ export function createOptimisticMediaMessage(
     mediaType,
     mediaCaption,
     mediaFileName,
+    leadId: null,
+    contactName: null,
   }
 }
 

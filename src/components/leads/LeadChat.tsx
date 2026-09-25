@@ -1,7 +1,6 @@
 import { MessageList } from '@/components/whatsapp/MessageList'
 import { MessageComposer } from '@/components/whatsapp/MessageComposer'
 import { useMessages } from '@/hooks/useMessages'
-import { useWhatsAppRealtime } from '@/hooks/useWhatsAppRealtime'
 
 interface LeadChatProps {
   conversationId: string | null
@@ -29,13 +28,11 @@ export function LeadChat({ conversationId, leadId, campaignId }: LeadChatProps) 
   return <ChatContent conversationId={conversationId} leadId={leadId} campaignId={campaignId} />
 }
 
-function ChatContent({ conversationId, leadId, campaignId }: ChatContentProps) {
+function ChatContent({ conversationId, leadId: _leadId, campaignId }: ChatContentProps) {
   const q = useMessages(conversationId)
   const messages = q.data
     ? q.data.pages.flatMap((p) => p.items).slice().reverse()
     : []
-
-  useWhatsAppRealtime({ conversationId, leadId, enabled: true })
 
   return (
     <div className="flex h-full min-h-0 flex-col">

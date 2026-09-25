@@ -22,6 +22,8 @@ export interface Message {
   mediaType: string | null
   mediaCaption: string | null
   mediaFileName: string | null
+  leadId: string | null
+  contactName: string | null
 }
 
 export interface PaginatedResponse<T> {

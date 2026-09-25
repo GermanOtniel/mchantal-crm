@@ -10,6 +10,7 @@ import type { LeadDetail, LeadEvent, LeadQAItem } from '@/lib/api/leads'
 vi.mock('@/lib/api/leads', () => ({
   fetchLead: vi.fn(),
   fetchLeadTimeline: vi.fn(),
+  clearNeedsReply: vi.fn().mockResolvedValue(undefined),
 }))
 
 vi.mock('@/hooks/useWhatsAppRealtime', () => ({

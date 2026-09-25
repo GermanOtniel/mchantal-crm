@@ -15,6 +15,7 @@ export type Lead = {
   enrolledAt: string
   status: string
   needsReply: boolean
+  lastMessageReceivedAt: string | null
 }
 
 export type LeadsPageResult = {
@@ -32,20 +33,28 @@ export type LeadFilterOptions = {
 
 export type FetchLeadsParams = {
   page?: number
+  pageSize?: number
   campaignId?: string
   status?: string
   assignment?: string
   q?: string
+  needsReply?: boolean
+  sortBy?: string
+  sortOrder?: 'asc' | 'desc'
 }
 
 export async function fetchLeads(params: FetchLeadsParams = {}): Promise<LeadsPageResult> {
   const { data } = await api.get<LeadsPageResult>('/v1/leads', {
     params: {
       page: params.page,
+      pageSize: params.pageSize,
       campaignId: params.campaignId,
       status: params.status,
       assignment: params.assignment,
       q: params.q,
+      needsReply: params.needsReply,
+      sortBy: params.sortBy,
+      sortOrder: params.sortOrder,
     },
   })
   return data
@@ -58,6 +67,11 @@ export async function fetchLeadFilterOptions(): Promise<LeadFilterOptions> {
 
 export async function clearNeedsReply(leadId: string): Promise<void> {
   await api.post(`/v1/leads/${leadId}/clear-needs-reply`)
+}
+
+export async function fetchUnreadCount(): Promise<number> {
+  const { data } = await api.get<{ count: number }>('/v1/leads/unread-count')
+  return data.count
 }
 
 export type LeadQAItem = { storeAs: string; prompt: string; value: string }

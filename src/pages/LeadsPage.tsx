@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { useSearchParams, Link } from 'react-router-dom'
-import { Loader2, Inbox, MoreHorizontal } from 'lucide-react'
+import { useSearchParams, useNavigate, Link } from 'react-router-dom'
+import { Loader2, Inbox, MoreHorizontal, X } from 'lucide-react'
 import { fetchLeads, fetchLeadFilterOptions } from '@/lib/api/leads'
 import { usePermission } from '@/hooks/usePermission'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { PERMISSIONS } from '@/lib/rbac/permissions'
+import { useNotificationsStore } from '@/store/notificationsStore'
 import { Badge } from '@/components/ui/badge'
+import { Switch } from '@/components/ui/switch'
 import {
   Table,
   TableBody,
@@ -16,9 +18,11 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { STATUS_LABELS } from '@/lib/leads/statusLabels'
+import { relativeTime } from '@/lib/utils/relativeTime'
 
 const Q_MIN_CHARS = 6
 const Q_DEBOUNCE_MS = 400
+const NOTIFICATION_BANNER_KEY = 'mc_notification_banner_dismissed'
 
 function AssignmentBadge({ mode, name }: { mode: string | null; name: string | null }) {
   if (name) return <Badge className="bg-success/10 text-success">{name}</Badge>
@@ -98,11 +102,67 @@ function RowActions({ leadId }: { leadId: string }) {
   )
 }
 
+function SortIndicator({ column, sortBy, sortOrder }: { column: string; sortBy?: string; sortOrder?: string }) {
+  if (sortBy !== column) return null
+  return <span className="ml-1">{sortOrder === 'asc' ? '↑' : '↓'}</span>
+}
+
+function NotificationBanner() {
+  const navigate = useNavigate()
+  const canAttend = usePermission(PERMISSIONS.LEADS_ATTEND)
+  const [dismissed, setDismissed] = useState(() => {
+    try {
+      return localStorage.getItem(NOTIFICATION_BANNER_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
+
+  const prefs = useNotificationsStore((s) => s.prefs)
+  const permissionDefault =
+    typeof Notification !== 'undefined' && Notification.permission === 'default'
+
+  if (!canAttend || dismissed || prefs.enabled || !permissionDefault) return null
+
+  function dismiss() {
+    try {
+      localStorage.setItem(NOTIFICATION_BANNER_KEY, '1')
+    } catch {
+      // ignore
+    }
+    setDismissed(true)
+  }
+
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning/5 px-4 py-3">
+      <p className="text-sm text-text-base">
+        Activa las notificaciones para saber cuando un lead te escribe
+      </p>
+      <div className="flex items-center gap-2">
+        <button
+          onClick={() => navigate('/settings')}
+          className="rounded border border-surface-border bg-surface-card px-3 py-1 text-sm text-text-base hover:bg-surface-bg"
+        >
+          Activar
+        </button>
+        <button
+          onClick={dismiss}
+          className="rounded p-1 text-text-muted hover:bg-surface-card"
+          aria-label="Cerrar"
+        >
+          <X className="size-4" />
+        </button>
+      </div>
+    </div>
+  )
+}
+
 export function LeadsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const canCampaign = usePermission(PERMISSIONS.LEADS_FILTER_CAMPAIGN)
   const canStatus = usePermission(PERMISSIONS.LEADS_FILTER_STATUS)
   const canAssignment = usePermission(PERMISSIONS.LEADS_FILTER_ASSIGNMENT)
+  const canAttend = usePermission(PERMISSIONS.LEADS_ATTEND)
   const [qInput, setQInput] = useState(searchParams.get('q') ?? '')
   const qDebounced = useDebouncedValue(qInput, Q_DEBOUNCE_MS)
 
@@ -125,12 +185,16 @@ export function LeadsPage() {
 
   const params = useMemo(() => {
     const rawQ = searchParams.get('q') ?? ''
+    const needsReply = searchParams.get('needsReply') === 'true'
     return {
       page: Number(searchParams.get('page') ?? '1') || 1,
       campaignId: searchParams.get('campaignId') ?? undefined,
       status: searchParams.get('status') ?? undefined,
       assignment: searchParams.get('assignment') ?? undefined,
       q: rawQ.length >= Q_MIN_CHARS ? rawQ : undefined,
+      needsReply: needsReply || undefined,
+      sortBy: searchParams.get('sortBy') ?? undefined,
+      sortOrder: (searchParams.get('sortOrder') as 'asc' | 'desc') ?? undefined,
     }
   }, [searchParams])
 
@@ -152,6 +216,36 @@ export function LeadsPage() {
     setSearchParams(next, { replace: false })
   }
 
+  function toggleNeedsReply(checked: boolean) {
+    const next = new URLSearchParams(searchParams)
+    if (checked) next.set('needsReply', 'true')
+    else next.delete('needsReply')
+    next.delete('page')
+    setSearchParams(next, { replace: false })
+  }
+
+  function toggleSort(column: string) {
+    const currentSortBy = searchParams.get('sortBy')
+    const currentSortOrder = searchParams.get('sortOrder')
+    const next = new URLSearchParams(searchParams)
+    if (currentSortBy === column) {
+      // Toggle direction
+      if (currentSortOrder === 'desc') {
+        next.set('sortBy', column)
+        next.set('sortOrder', 'asc')
+      } else {
+        // asc → remove sort
+        next.delete('sortBy')
+        next.delete('sortOrder')
+      }
+    } else {
+      next.set('sortBy', column)
+      next.set('sortOrder', 'desc')
+    }
+    next.delete('page')
+    setSearchParams(next, { replace: false })
+  }
+
   function clearFilters() {
     setQInput('')
     setSearchParams(new URLSearchParams(), { replace: false })
@@ -161,12 +255,16 @@ export function LeadsPage() {
   const page = data?.page ?? params.page
   const totalPages = data?.totalPages ?? 0
   const total = data?.total ?? 0
+  const sortBy = searchParams.get('sortBy') ?? undefined
+  const sortOrder = searchParams.get('sortOrder') ?? undefined
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold text-text-base">Leads</h1>
       </div>
+
+      <NotificationBanner />
 
       <div className="flex flex-wrap items-end gap-3">
         {canCampaign && (
@@ -232,6 +330,16 @@ export function LeadsPage() {
             className="border border-surface-border rounded px-2 py-1 bg-surface-card text-text-base"
           />
         </div>
+        {canAttend && (
+          <div className="flex items-center gap-2 pb-1">
+            <Switch
+              checked={params.needsReply === true}
+              onCheckedChange={toggleNeedsReply}
+              aria-label="Requiere respuesta"
+            />
+            <span className="text-sm text-text-muted">Requiere respuesta</span>
+          </div>
+        )}
         <button
           onClick={clearFilters}
           className="border border-surface-border rounded px-3 py-1 text-sm text-text-muted hover:bg-surface-card"
@@ -260,7 +368,24 @@ export function LeadsPage() {
                 <TableHead>Estatus</TableHead>
                 <TableHead>Asignación</TableHead>
                 <TableHead>Respuesta</TableHead>
-                <TableHead>Inscrito</TableHead>
+                <TableHead>
+                  <button
+                    onClick={() => toggleSort('lastMessageReceivedAt')}
+                    className="inline-flex items-center hover:text-text-base"
+                  >
+                    Último mensaje
+                    <SortIndicator column="lastMessageReceivedAt" sortBy={sortBy} sortOrder={sortOrder} />
+                  </button>
+                </TableHead>
+                <TableHead>
+                  <button
+                    onClick={() => toggleSort('enrolledAt')}
+                    className="inline-flex items-center hover:text-text-base"
+                  >
+                    Inscrito
+                    <SortIndicator column="enrolledAt" sortBy={sortBy} sortOrder={sortOrder} />
+                  </button>
+                </TableHead>
                 <TableHead>Acciones</TableHead>
               </TableRow>
             </TableHeader>
@@ -278,6 +403,9 @@ export function LeadsPage() {
                     ) : (
                       <Badge className="bg-success/10 text-success">Respondido</Badge>
                     )}
+                  </TableCell>
+                  <TableCell className="text-text-muted">
+                    {relativeTime(l.lastMessageReceivedAt)}
                   </TableCell>
                   <TableCell className="text-text-muted">{new Date(l.enrolledAt).toLocaleDateString()}</TableCell>
                   <TableCell><RowActions leadId={l.id} /></TableCell>
