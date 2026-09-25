@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { ArrowLeft, Loader2 } from 'lucide-react'
+import { ArrowLeft, Loader2, FileText, Upload, Trash2 } from 'lucide-react'
 import {
   createCampaign,
   fetchCampaign,
@@ -10,6 +10,12 @@ import {
   buildPlatformUrls,
   type CampaignWarning,
 } from '@/lib/api/campaigns'
+import {
+  fetchCampaignDocuments,
+  uploadCampaignDocument,
+  deleteCampaignDocument,
+  type CampaignDocument,
+} from '@/lib/api/campaign-documents'
 import { FlowEditor } from '@/components/campaigns/flow/FlowEditor'
 import { PlatformBadgeInput } from '@/components/campaigns/PlatformBadgeInput'
 import {
@@ -52,6 +58,11 @@ export function CampaignFormPage() {
   const [platforms, setPlatforms] = useState<string[]>([])
   // Inicializar el formulario solo una vez por campaña (un refetch no pisa el estado local).
   const initializedFor = useRef<string | null>(null)
+
+  // Documentos de la campaña
+  const [docDisplayName, setDocDisplayName] = useState('')
+  const [docFile, setDocFile] = useState<File | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   const campaignQuery = useQuery({
     queryKey: ['campaign', id],
@@ -98,6 +109,57 @@ export function CampaignFormPage() {
   })
 
   const entryIssues = validateEntryMessage(entryMessage)
+
+  // Documentos de la campaña
+  const documentsQuery = useQuery({
+    queryKey: ['campaign-documents', id],
+    queryFn: () => fetchCampaignDocuments(id!),
+    enabled: isEdit && !!id,
+  })
+
+  const uploadDocMutation = useMutation({
+    mutationFn: ({ file, displayName }: { file: File; displayName: string }) =>
+      uploadCampaignDocument(id!, file, displayName),
+    onSuccess: () => {
+      toast.success('Documento subido')
+      void queryClient.invalidateQueries({ queryKey: ['campaign-documents', id] })
+      setDocDisplayName('')
+      setDocFile(null)
+      if (fileInputRef.current) fileInputRef.current.value = ''
+    },
+    onError: (err: unknown) => {
+      const msg = err instanceof Error ? err.message : 'No se pudo subir el documento'
+      toast.error(msg)
+    },
+  })
+
+  const deleteDocMutation = useMutation({
+    mutationFn: (docId: string) => deleteCampaignDocument(id!, docId),
+    onSuccess: () => {
+      toast.success('Documento eliminado')
+      void queryClient.invalidateQueries({ queryKey: ['campaign-documents', id] })
+    },
+    onError: () => toast.error('No se pudo eliminar el documento'),
+  })
+
+  function handleUploadDoc() {
+    if (!docFile || !docDisplayName.trim()) {
+      toast.error('Selecciona un archivo y dale un nombre descriptivo')
+      return
+    }
+    uploadDocMutation.mutate({ file: docFile, displayName: docDisplayName.trim() })
+  }
+
+  function handleDeleteDoc(docId: string) {
+    if (!confirm('¿Eliminar este documento? Ya no estará disponible para enviar, pero los mensajes históricos se conservan.')) return
+    deleteDocMutation.mutate(docId)
+  }
+
+  function formatFileSize(bytes: number): string {
+    if (bytes < 1024) return `${bytes} B`
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+  }
 
   const publicBaseUrl = window.location.origin
   const campaignSlug = campaignQuery.data?.slug
@@ -237,16 +299,101 @@ export function CampaignFormPage() {
         </Card>
       )}
 
+      {isEdit && (
+        <Card title="Documentos de la campaña" description="Archivos que los ejecutivos pueden enviar a los leads desde el chat. Solo imágenes (JPG, PNG, WEBP) y PDF.">
+          {/* Upload form */}
+          <div className="mb-4 space-y-2 rounded-lg border border-surface-border p-3">
+            <Label htmlFor="doc-display-name">Nombre descriptivo</Label>
+            <Input
+              id="doc-display-name"
+              value={docDisplayName}
+              onChange={(e) => setDocDisplayName(e.target.value)}
+              placeholder="Ej: Catálogo de casas Premium"
+            />
+            <Label htmlFor="doc-file">Archivo</Label>
+            <input
+              ref={fileInputRef}
+              id="doc-file"
+              type="file"
+              accept="image/jpeg,image/png,image/webp,application/pdf"
+              onChange={(e) => setDocFile(e.target.files?.[0] ?? null)}
+              className="block w-full text-sm text-text-muted file:mr-3 file:rounded-md file:border-0 file:bg-brand-primary file:px-4 file:py-2 file:text-white hover:file:bg-brand-primary-hover"
+            />
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleUploadDoc}
+              disabled={!docFile || !docDisplayName.trim() || uploadDocMutation.isPending}
+              className="gap-1.5"
+            >
+              {uploadDocMutation.isPending ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <Upload className="size-4" />
+              )}
+              Subir documento
+            </Button>
+          </div>
+
+          {/* Documents list */}
+          {documentsQuery.isLoading && (
+            <p className="text-sm text-text-muted">Cargando documentos…</p>
+          )}
+          {!documentsQuery.isLoading && (documentsQuery.data?.length ?? 0) === 0 && (
+            <p className="text-sm text-text-muted">No hay documentos. Sube el primero arriba.</p>
+          )}
+          {documentsQuery.data && documentsQuery.data.length > 0 && (
+            <ul className="space-y-2">
+              {documentsQuery.data.map((doc: CampaignDocument) => (
+                <li
+                  key={doc.id}
+                  className="flex items-center gap-3 rounded-lg border border-surface-border p-2"
+                >
+                  {doc.mimeType.startsWith('image/') ? (
+                    <img
+                      src={doc.cloudinaryUrl}
+                      alt={doc.displayName}
+                      className="size-10 rounded object-cover"
+                    />
+                  ) : (
+                    <div className="flex size-10 items-center justify-center rounded bg-surface-hover">
+                      <FileText className="size-5 text-text-muted" />
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-text-base">{doc.displayName}</p>
+                    <p className="truncate text-xs text-text-muted">
+                      {doc.fileName} · {formatFileSize(doc.fileSize)} · {doc.mimeType}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => handleDeleteDoc(doc.id)}
+                    disabled={deleteDocMutation.isPending}
+                    className="text-text-muted hover:text-destructive"
+                    aria-label="Eliminar documento"
+                  >
+                    <Trash2 className="size-4" />
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
+
+      {!isEdit && (
+        <p className="text-sm text-text-muted">
+          Tras crear la campaña, podrás subir documentos y configurar el flujo de conversación.
+        </p>
+      )}
+
       {(isEdit || isBase) && (
         <Card title="Conversación automática" description="Define las preguntas y respuestas que verá el lead. Los cambios se guardan con «Guardar cambios».">
           <FlowEditor value={flow} onChange={setFlow} />
         </Card>
-      )}
-
-      {!isEdit && !isBase && (
-        <p className="text-sm text-text-muted">
-          Tras crear la campaña, podrás configurar el flujo de conversación.
-        </p>
       )}
 
       <div className="flex items-center justify-end gap-3">
