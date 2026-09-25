@@ -30,6 +30,30 @@ export function createOptimisticMessage(
   }
 }
 
+export function createOptimisticMediaMessage(
+  conversationId: string,
+  optimisticId: string,
+  mediaUrl: string,
+  mediaType: 'image' | 'document',
+  mediaFileName: string,
+  mediaCaption: string | null,
+): Message {
+  return {
+    id: optimisticId,
+    conversationId,
+    direction: 'outbound',
+    providerMessageId: '',
+    type: mediaType,
+    bodyText: mediaCaption,
+    status: 'pending',
+    sentAt: new Date().toISOString(),
+    mediaUrl,
+    mediaType,
+    mediaCaption,
+    mediaFileName,
+  }
+}
+
 export function prependMessageToCache(
   old: MessagesCache | undefined,
   message: Message,

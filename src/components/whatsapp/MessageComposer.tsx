@@ -1,5 +1,5 @@
 import { useRef, useState, useMemo } from 'react'
-import { SendHorizonal, Paperclip, FileText, X } from 'lucide-react'
+import { SendHorizonal, Paperclip, FileText, X, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { getApiErrorMessage } from '@/lib/api/auth'
@@ -56,7 +56,16 @@ export function MessageComposer({ conversationId, campaignId }: MessageComposerP
     if (selectedDoc) {
       const captionText = caption.trim()
       sendMedia.mutate(
-        { conversationId, campaignDocumentId: selectedDoc.id, caption: captionText || undefined },
+        {
+          conversationId,
+          campaignDocumentId: selectedDoc.id,
+          caption: captionText || undefined,
+          _optimistic: {
+            cloudinaryUrl: selectedDoc.cloudinaryUrl,
+            mimeType: selectedDoc.mimeType,
+            fileName: selectedDoc.fileName,
+          },
+        } as Parameters<typeof sendMedia.mutate>[0],
         {
           onSuccess: () => {
             setSelectedDoc(null)
@@ -220,7 +229,11 @@ export function MessageComposer({ conversationId, campaignId }: MessageComposerP
           className="shrink-0 bg-brand-primary text-white hover:bg-brand-primary-hover"
           aria-label={selectedDoc ? 'Enviar documento' : 'Enviar mensaje'}
         >
-          <SendHorizonal />
+          {sendMedia.isPending ? (
+            <Loader2 className="size-4 animate-spin" />
+          ) : (
+            <SendHorizonal />
+          )}
         </Button>
       </form>
     </div>

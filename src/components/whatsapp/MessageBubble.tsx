@@ -1,4 +1,4 @@
-import { FileText, Download } from 'lucide-react'
+import { FileText, Download, Loader2 } from 'lucide-react'
 import type { Message } from '@/lib/api/whatsapp'
 import { formatMessageTime } from '@/lib/formatRelativeTime'
 import { cn } from '@/lib/utils'
@@ -14,6 +14,7 @@ export function MessageBubble({ message }: MessageBubbleProps) {
 
   const hasImage = message.mediaType === 'image' && message.mediaUrl
   const hasDocument = message.mediaType === 'document' && message.mediaUrl
+  const isPending = message.status === 'pending'
 
   return (
     <div
@@ -32,34 +33,49 @@ export function MessageBubble({ message }: MessageBubbleProps) {
       >
         {/* Image media */}
         {hasImage && (
-          <img
-            src={message.mediaUrl!}
-            alt={message.mediaCaption ?? 'Imagen'}
-            className="mb-1 max-h-64 w-full rounded-lg object-cover"
-            loading="lazy"
-          />
+          <div className="relative mb-1">
+            <img
+              src={message.mediaUrl!}
+              alt={message.mediaCaption ?? 'Imagen'}
+              className={cn('max-h-64 w-full rounded-lg object-cover', isPending && 'opacity-60')}
+              loading="lazy"
+            />
+            {isPending && (
+              <div className="absolute inset-0 flex items-center justify-center">
+                <Loader2 className="size-6 animate-spin text-white drop-shadow" />
+              </div>
+            )}
+          </div>
         )}
 
         {/* Document media */}
         {hasDocument && (
-          <a
-            href={message.mediaUrl!}
-            download={message.mediaFileName ?? undefined}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={cn(
-              'mb-1 flex items-center gap-2 rounded-lg border p-2 text-xs no-underline',
-              isOutbound
-                ? 'border-white/20 bg-white/10 text-white'
-                : 'border-surface-border bg-surface-hover text-text-base',
+          <div className="relative mb-1">
+            <a
+              href={message.mediaUrl!}
+              download={message.mediaFileName ?? undefined}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={cn(
+                'flex items-center gap-2 rounded-lg border p-2 text-xs no-underline',
+                isOutbound
+                  ? 'border-white/20 bg-white/10 text-white'
+                  : 'border-surface-border bg-surface-hover text-text-base',
+                isPending && 'opacity-60',
+              )}
+            >
+              <FileText className="size-8 shrink-0" />
+              <span className="truncate font-medium">
+                {message.mediaFileName ?? 'documento.pdf'}
+              </span>
+              <Download className="ml-auto size-4 shrink-0 opacity-60" />
+            </a>
+            {isPending && (
+              <div className="absolute inset-0 flex items-center justify-center">
+                <Loader2 className={cn('size-5 animate-spin', isOutbound ? 'text-white' : 'text-text-muted')} />
+              </div>
             )}
-          >
-            <FileText className="size-8 shrink-0" />
-            <span className="truncate font-medium">
-              {message.mediaFileName ?? 'documento.pdf'}
-            </span>
-            <Download className="ml-auto size-4 shrink-0 opacity-60" />
-          </a>
+          </div>
         )}
 
         {/* Text or caption — only show text paragraph if there's actual text,
