@@ -96,10 +96,10 @@ export function MessageComposer({ conversationId, campaignId }: MessageComposerP
   }
 
   return (
-    <div className="shrink-0 border-t border-surface-border bg-surface-card">
+    <>
       {/* Document picker popover */}
       {showDocPicker && (
-        <div className="border-b border-surface-border p-3">
+        <div className="shrink-0 border-t border-surface-border bg-surface-card p-3">
           <div className="mb-2 flex items-center justify-between">
             <span className="text-xs font-medium text-text-muted">Documentos de la campaña</span>
             <button
@@ -152,7 +152,7 @@ export function MessageComposer({ conversationId, campaignId }: MessageComposerP
 
       {/* Selected document preview */}
       {selectedDoc && (
-        <div className="flex items-center gap-2 border-b border-surface-border p-2">
+        <div className="flex shrink-0 items-center gap-2 border-t border-surface-border bg-surface-card p-2">
           {selectedDoc.mimeType.startsWith('image/') ? (
             <img
               src={selectedDoc.cloudinaryUrl}
@@ -180,7 +180,7 @@ export function MessageComposer({ conversationId, campaignId }: MessageComposerP
 
       <form
         onSubmit={handleSubmit}
-        className="flex items-end gap-2 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4"
+        className="flex shrink-0 items-end gap-2 border-t border-surface-border bg-surface-card p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4"
       >
         {campaignId && (
           <Button
@@ -223,6 +223,6 @@ export function MessageComposer({ conversationId, campaignId }: MessageComposerP
           <SendHorizonal />
         </Button>
       </form>
-    </div>
+    </>
   )
 }
