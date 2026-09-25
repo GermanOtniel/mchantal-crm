@@ -54,7 +54,7 @@ export function LeadAttendPage() {
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(300px,380px)] lg:h-[calc(100vh-13rem)]">
         {/* Chat */}
         <div className="h-[60vh] min-h-0 lg:h-full">
-          <LeadChat conversationId={lead.conversationId} leadId={lead.id} />
+          <LeadChat conversationId={lead.conversationId} leadId={lead.id} campaignId={lead.campaignId} />
         </div>
 
         {/* Panel derecho: Q&A + timeline, ambos visibles con scroll interno */}

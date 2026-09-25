@@ -18,6 +18,10 @@ export interface Message {
   bodyText: string | null
   status: MessageDeliveryStatus
   sentAt: string
+  mediaUrl: string | null
+  mediaType: string | null
+  mediaCaption: string | null
+  mediaFileName: string | null
 }
 
 export interface PaginatedResponse<T> {
@@ -56,6 +60,22 @@ export async function sendMessage(
 ): Promise<SendMessageResult> {
   const { data } = await api.post<SendMessageResult>(
     '/v1/whatsapp/messages',
+    payload,
+  )
+  return data
+}
+
+export interface SendMediaMessagePayload {
+  conversationId: string
+  campaignDocumentId: string
+  caption?: string
+}
+
+export async function sendMediaMessage(
+  payload: SendMediaMessagePayload,
+): Promise<SendMessageResult> {
+  const { data } = await api.post<SendMessageResult>(
+    '/v1/whatsapp/messages/media',
     payload,
   )
   return data

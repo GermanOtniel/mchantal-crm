@@ -1,3 +1,4 @@
+import { FileText, Download } from 'lucide-react'
 import type { Message } from '@/lib/api/whatsapp'
 import { formatMessageTime } from '@/lib/formatRelativeTime'
 import { cn } from '@/lib/utils'
@@ -10,6 +11,9 @@ interface MessageBubbleProps {
 export function MessageBubble({ message }: MessageBubbleProps) {
   const isOutbound = message.direction === 'outbound'
   const text = message.bodyText?.trim() || `[${message.type}]`
+
+  const hasImage = message.mediaType === 'image' && message.mediaUrl
+  const hasDocument = message.mediaType === 'document' && message.mediaUrl
 
   return (
     <div
@@ -26,7 +30,47 @@ export function MessageBubble({ message }: MessageBubbleProps) {
             : 'rounded-bl-md border border-surface-border bg-surface-card text-text-base',
         )}
       >
-        <p className="whitespace-pre-wrap break-words">{text}</p>
+        {/* Image media */}
+        {hasImage && (
+          <img
+            src={message.mediaUrl!}
+            alt={message.mediaCaption ?? 'Imagen'}
+            className="mb-1 max-h-64 w-full rounded-lg object-cover"
+            loading="lazy"
+          />
+        )}
+
+        {/* Document media */}
+        {hasDocument && (
+          <a
+            href={message.mediaUrl!}
+            download={message.mediaFileName ?? undefined}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={cn(
+              'mb-1 flex items-center gap-2 rounded-lg border p-2 text-xs no-underline',
+              isOutbound
+                ? 'border-white/20 bg-white/10 text-white'
+                : 'border-surface-border bg-surface-hover text-text-base',
+            )}
+          >
+            <FileText className="size-8 shrink-0" />
+            <span className="truncate font-medium">
+              {message.mediaFileName ?? 'documento.pdf'}
+            </span>
+            <Download className="ml-auto size-4 shrink-0 opacity-60" />
+          </a>
+        )}
+
+        {/* Text or caption — only show text paragraph if there's actual text,
+            or if it's a plain text message (no media) */}
+        {(!hasImage && !hasDocument) && (
+          <p className="whitespace-pre-wrap break-words">{text}</p>
+        )}
+        {(hasImage || hasDocument) && message.mediaCaption && (
+          <p className="whitespace-pre-wrap break-words">{message.mediaCaption}</p>
+        )}
+
         <div
           className={cn(
             'mt-1 flex items-center justify-end gap-1 text-[10px]',

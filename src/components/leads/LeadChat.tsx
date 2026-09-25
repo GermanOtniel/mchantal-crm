@@ -6,14 +6,16 @@ import { useWhatsAppRealtime } from '@/hooks/useWhatsAppRealtime'
 interface LeadChatProps {
   conversationId: string | null
   leadId: string
+  campaignId?: string
 }
 
 interface ChatContentProps {
   conversationId: string
   leadId: string
+  campaignId?: string
 }
 
-export function LeadChat({ conversationId, leadId }: LeadChatProps) {
+export function LeadChat({ conversationId, leadId, campaignId }: LeadChatProps) {
   if (conversationId == null) {
     return (
       <div className="flex h-full min-h-0 items-center justify-center">
@@ -24,10 +26,10 @@ export function LeadChat({ conversationId, leadId }: LeadChatProps) {
     )
   }
 
-  return <ChatContent conversationId={conversationId} leadId={leadId} />
+  return <ChatContent conversationId={conversationId} leadId={leadId} campaignId={campaignId} />
 }
 
-function ChatContent({ conversationId, leadId }: ChatContentProps) {
+function ChatContent({ conversationId, leadId, campaignId }: ChatContentProps) {
   const q = useMessages(conversationId)
   const messages = q.data
     ? q.data.pages.flatMap((p) => p.items).slice().reverse()
@@ -44,7 +46,7 @@ function ChatContent({ conversationId, leadId }: ChatContentProps) {
         hasNextPage={Boolean(q.hasNextPage)}
         onLoadOlder={() => void q.fetchNextPage()}
       />
-      <MessageComposer conversationId={conversationId} />
+      <MessageComposer conversationId={conversationId} campaignId={campaignId} />
     </div>
   )
 }

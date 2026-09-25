@@ -23,6 +23,10 @@ export function createOptimisticMessage(
     bodyText: text,
     status: 'pending',
     sentAt: new Date().toISOString(),
+    mediaUrl: null,
+    mediaType: null,
+    mediaCaption: null,
+    mediaFileName: null,
   }
 }
 
