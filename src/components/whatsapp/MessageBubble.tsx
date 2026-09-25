@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { FileText, Download, Loader2, ExternalLink, X } from 'lucide-react'
+import { FileText, Download, Loader2, X } from 'lucide-react'
 import type { Message } from '@/lib/api/whatsapp'
 import { formatMessageTime } from '@/lib/formatRelativeTime'
 import { cn } from '@/lib/utils'
-import { cloudinaryDownloadUrl, cloudinaryInlineUrl } from '@/lib/cloudinary'
+import { cloudinaryDownloadUrl } from '@/lib/cloudinary'
 import { MessageStatusIcon } from './MessageStatusIcon'
 import {
   Dialog,
@@ -95,32 +95,18 @@ export function MessageBubble({ message }: MessageBubbleProps) {
                 {message.mediaFileName ?? 'documento.pdf'}
               </span>
               {!isPending && (
-                <div className="ml-auto flex shrink-0 items-center gap-1">
-                  <a
-                    href={cloudinaryInlineUrl(message.mediaUrl!)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={cn(
-                      'flex size-6 items-center justify-center rounded transition-colors',
-                      isOutbound ? 'hover:bg-white/20' : 'hover:bg-surface-border',
-                    )}
-                    aria-label="Abrir en pestaña nueva"
-                  >
-                    <ExternalLink className="size-3.5" />
-                  </a>
-                  <a
-                    href={cloudinaryDownloadUrl(message.mediaUrl!)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={cn(
-                      'flex size-6 items-center justify-center rounded transition-colors',
-                      isOutbound ? 'hover:bg-white/20' : 'hover:bg-surface-border',
-                    )}
-                    aria-label="Descargar archivo"
-                  >
-                    <Download className="size-3.5" />
-                  </a>
-                </div>
+                <a
+                  href={cloudinaryDownloadUrl(message.mediaUrl!)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={cn(
+                    'ml-auto flex size-6 items-center justify-center rounded transition-colors',
+                    isOutbound ? 'hover:bg-white/20' : 'hover:bg-surface-border',
+                  )}
+                  aria-label="Descargar archivo"
+                >
+                  <Download className="size-3.5" />
+                </a>
               )}
             </div>
             {isPending && (
