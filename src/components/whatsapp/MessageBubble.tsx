@@ -3,6 +3,7 @@ import { FileText, Download, Loader2, ExternalLink, X } from 'lucide-react'
 import type { Message } from '@/lib/api/whatsapp'
 import { formatMessageTime } from '@/lib/formatRelativeTime'
 import { cn } from '@/lib/utils'
+import { cloudinaryDownloadUrl, cloudinaryInlineUrl } from '@/lib/cloudinary'
 import { MessageStatusIcon } from './MessageStatusIcon'
 import {
   Dialog,
@@ -56,8 +57,9 @@ export function MessageBubble({ message }: MessageBubbleProps) {
             </button>
             {!isPending && (
               <a
-                href={message.mediaUrl!}
-                download={message.mediaFileName ?? undefined}
+                href={cloudinaryDownloadUrl(message.mediaUrl!)}
+                target="_blank"
+                rel="noopener noreferrer"
                 className={cn(
                   'absolute right-1.5 top-1.5 flex size-7 items-center justify-center rounded-full bg-black/50 text-white opacity-0 transition-opacity hover:bg-black/70',
                   'group-hover:opacity-100',
@@ -95,7 +97,7 @@ export function MessageBubble({ message }: MessageBubbleProps) {
               {!isPending && (
                 <div className="ml-auto flex shrink-0 items-center gap-1">
                   <a
-                    href={message.mediaUrl!}
+                    href={cloudinaryInlineUrl(message.mediaUrl!)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className={cn(
@@ -107,8 +109,9 @@ export function MessageBubble({ message }: MessageBubbleProps) {
                     <ExternalLink className="size-3.5" />
                   </a>
                   <a
-                    href={message.mediaUrl!}
-                    download={message.mediaFileName ?? undefined}
+                    href={cloudinaryDownloadUrl(message.mediaUrl!)}
+                    target="_blank"
+                    rel="noopener noreferrer"
                     className={cn(
                       'flex size-6 items-center justify-center rounded transition-colors',
                       isOutbound ? 'hover:bg-white/20' : 'hover:bg-surface-border',
@@ -174,8 +177,9 @@ export function MessageBubble({ message }: MessageBubbleProps) {
               />
               <div className="absolute right-3 top-3 flex gap-2">
                 <a
-                  href={message.mediaUrl!}
-                  download={message.mediaFileName ?? undefined}
+                  href={cloudinaryDownloadUrl(message.mediaUrl!)}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="flex size-9 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-sm transition-colors hover:bg-white/30"
                   aria-label="Descargar imagen"
                 >
