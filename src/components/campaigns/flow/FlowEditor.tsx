@@ -278,6 +278,8 @@ function FlowTree({ nodeId, pathKey, nodes, depth, collapsed, onToggle, onUpdate
           onAddDefaultSubQuestion={() => onAddTextInputDefaultSubQuestion(nodeId)}
           onAddDefaultOpen={() => onAddTextInputDefaultOpen(nodeId)}
           onAddDefaultFreeText={() => onAddTextInputDefaultFreeText(nodeId)}
+          onAddDefaultListMessage={() => onAddTextInputDefaultListMessage(nodeId)}
+          onAddListMessage={(catId) => onAddTextInputListMessageChild(nodeId, catId)}
         />
       ) : node.type === 'free_text' ? (
         <FreeTextCard
@@ -295,6 +297,7 @@ function FlowTree({ nodeId, pathKey, nodes, depth, collapsed, onToggle, onUpdate
           onAddSubQuestion={() => onAddFreeTextNextSubQuestion(nodeId)}
           onAddOpen={() => onAddFreeTextNextOpen(nodeId)}
           onAddFreeText={() => onAddFreeTextNextFreeText(nodeId)}
+          onAddListMessage={() => onAddFreeTextNextListMessage(nodeId)}
         />
       ) : (
         <ClosingCard

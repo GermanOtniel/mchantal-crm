@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronRight, ChevronDown, Trash2, Sparkles, MessagesSquare, MessageSquare, PenLine } from 'lucide-react'
+import { ChevronRight, ChevronDown, Trash2, Sparkles, MessagesSquare, MessageSquare, PenLine, List } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -39,9 +39,11 @@ type Props = {
   onAddDefaultSubQuestion: () => void
   onAddDefaultOpen: () => void
   onAddDefaultFreeText: () => void
+  onAddDefaultListMessage: () => void
+  onAddListMessage: (catId: string) => void
 }
 
-export function TextInputCard({ node, nodes, hasError, hasWarning, isCollapsed, onToggle, onUpdate, onRemove, onAddClosing, onAddSubQuestion, onAddOpen, onAddFreeTextForCategory, onAddDefaultClosing, onAddDefaultSubQuestion, onAddDefaultOpen, onAddDefaultFreeText }: Props) {
+export function TextInputCard({ node, nodes, hasError, hasWarning, isCollapsed, onToggle, onUpdate, onRemove, onAddClosing, onAddSubQuestion, onAddOpen, onAddFreeTextForCategory, onAddDefaultClosing, onAddDefaultSubQuestion, onAddDefaultOpen, onAddDefaultFreeText, onAddDefaultListMessage, onAddListMessage }: Props) {
   const { data: dictionaries } = useQuery({ queryKey: ['dictionaries'], queryFn: fetchDictionaries })
   const dict = dictionaries?.find((d) => d.id === node.matcher.dictionaryId)
   const categories = dict?.categories ?? []
@@ -111,10 +113,12 @@ export function TextInputCard({ node, nodes, hasError, hasWarning, isCollapsed, 
               onAddDefaultSubQuestion={onAddDefaultSubQuestion}
               onAddDefaultOpen={onAddDefaultOpen}
               onAddDefaultFreeText={onAddDefaultFreeText}
+              onAddDefaultListMessage={onAddDefaultListMessage}
               onAddClosing={onAddClosing}
               onAddSubQuestion={onAddSubQuestion}
               onAddOpen={onAddOpen}
               onAddFreeTextForCategory={onAddFreeTextForCategory}
+              onAddListMessage={onAddListMessage}
             />
           )}
 
@@ -132,7 +136,7 @@ export function TextInputCard({ node, nodes, hasError, hasWarning, isCollapsed, 
   )
 }
 
-function DestinationSection({ node, categories, nodeOptions, nodes, onUpdate, onAddDefaultClosing, onAddDefaultSubQuestion, onAddDefaultOpen, onAddDefaultFreeText, onAddClosing, onAddSubQuestion, onAddOpen, onAddFreeTextForCategory }: {
+function DestinationSection({ node, categories, nodeOptions, nodes, onUpdate, onAddDefaultClosing, onAddDefaultSubQuestion, onAddDefaultOpen, onAddDefaultFreeText, onAddDefaultListMessage, onAddClosing, onAddSubQuestion, onAddOpen, onAddFreeTextForCategory, onAddListMessage }: {
   node: TextInputNode
   categories: { id: string; label: string }[]
   nodeOptions: [id: string, node: FlowNode][]
@@ -142,10 +146,12 @@ function DestinationSection({ node, categories, nodeOptions, nodes, onUpdate, on
   onAddDefaultSubQuestion: () => void
   onAddDefaultOpen: () => void
   onAddDefaultFreeText: () => void
+  onAddDefaultListMessage: () => void
   onAddClosing: (catId: string) => void
   onAddSubQuestion: (catId: string) => void
   onAddOpen: (catId: string) => void
   onAddFreeTextForCategory: (catId: string) => void
+  onAddListMessage: (catId: string) => void
 }) {
   const [perCategory, setPerCategory] = useState(Object.keys(node.transitions).length > 0)
   const defaultTarget = node.defaultTransition ?? ''
@@ -176,7 +182,7 @@ function DestinationSection({ node, categories, nodeOptions, nodes, onUpdate, on
         </select>
         {defaultNode && (
           <Badge variant="outline" className="border-surface-border text-text-muted">
-            {defaultNode.type === 'text_message' ? 'cierre' : defaultNode.type === 'text_input' ? 'abierta' : 'pregunta'}
+            {defaultNode.type === 'text_message' ? 'cierre' : defaultNode.type === 'text_input' ? 'abierta' : defaultNode.type === 'list_message' ? 'lista' : 'pregunta'}
           </Badge>
         )}
       </div>
@@ -190,6 +196,9 @@ function DestinationSection({ node, categories, nodeOptions, nodes, onUpdate, on
           </Button>
           <Button variant="outline" size="xs" type="button" onClick={onAddDefaultFreeText} className="gap-1">
             <PenLine className="size-3" /> Captura libre
+          </Button>
+          <Button variant="outline" size="xs" type="button" onClick={onAddDefaultListMessage} className="gap-1">
+            <List className="size-3" /> Lista
           </Button>
           <Button variant="outline" size="xs" type="button" onClick={onAddDefaultClosing} className="gap-1">
             <MessageSquare className="size-3" /> Cierre
@@ -231,6 +240,7 @@ function DestinationSection({ node, categories, nodeOptions, nodes, onUpdate, on
                     onAddSubQuestion={() => onAddSubQuestion(catId)}
                     onAddOpen={() => onAddOpen(catId)}
                     onAddFreeText={() => onAddFreeTextForCategory(catId)}
+                    onAddListMessage={() => onAddListMessage(catId)}
                   />
                 )
               })}
@@ -242,7 +252,7 @@ function DestinationSection({ node, categories, nodeOptions, nodes, onUpdate, on
   )
 }
 
-function CategoryTransitionRow({ catLabel, target, nodeOptions, nodes, onTarget, onAddClosing, onAddSubQuestion, onAddOpen, onAddFreeText }: {
+function CategoryTransitionRow({ catLabel, target, nodeOptions, nodes, onTarget, onAddClosing, onAddSubQuestion, onAddOpen, onAddFreeText, onAddListMessage }: {
   catLabel: string
   target: string
   nodeOptions: [id: string, node: FlowNode][]
@@ -252,6 +262,7 @@ function CategoryTransitionRow({ catLabel, target, nodeOptions, nodes, onTarget,
   onAddSubQuestion: () => void
   onAddOpen: () => void
   onAddFreeText: () => void
+  onAddListMessage: () => void
 }) {
   const targetNode = target ? nodes[target] : undefined
   return (
@@ -270,7 +281,7 @@ function CategoryTransitionRow({ catLabel, target, nodeOptions, nodes, onTarget,
         </select>
         {targetNode && (
           <Badge variant="outline" className="border-surface-border text-text-muted">
-            {targetNode.type === 'text_message' ? 'cierre' : targetNode.type === 'text_input' ? 'abierta' : 'pregunta'}
+            {targetNode.type === 'text_message' ? 'cierre' : targetNode.type === 'text_input' ? 'abierta' : targetNode.type === 'list_message' ? 'lista' : 'pregunta'}
           </Badge>
         )}
       </div>
@@ -284,6 +295,9 @@ function CategoryTransitionRow({ catLabel, target, nodeOptions, nodes, onTarget,
           </Button>
           <Button variant="outline" size="xs" type="button" onClick={onAddFreeText} className="gap-1">
             <PenLine className="size-3" /> Captura libre
+          </Button>
+          <Button variant="outline" size="xs" type="button" onClick={onAddListMessage} className="gap-1">
+            <List className="size-3" /> Lista
           </Button>
           <Button variant="outline" size="xs" type="button" onClick={onAddClosing} className="gap-1">
             <MessageSquare className="size-3" /> Cierre
@@ -335,6 +349,6 @@ function FallbackControl({ node, nodeOptions, onChange }: {
 
 function nodeLabel(n: FlowNode, id: string): string {
   const body = 'body' in n ? n.body : ''
-  const prefix = n.type === 'text_message' ? 'Cierre' : n.type === 'text_input' ? 'Abierta' : 'Pregunta'
+  const prefix = n.type === 'text_message' ? 'Cierre' : n.type === 'text_input' ? 'Abierta' : n.type === 'list_message' ? 'Lista' : n.type === 'free_text' ? 'Captura' : 'Pregunta'
   return `${prefix}: ${body?.slice(0, 30) || id}`
 }
