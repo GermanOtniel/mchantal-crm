@@ -91,7 +91,7 @@ export function FreeTextCard({ node, nodes, hasError, hasWarning, hasAssignment,
               </select>
               {targetNode && (
                 <Badge variant="outline" className="border-surface-border text-text-muted">
-                  {targetNode.type === 'text_message' ? 'cierre' : targetNode.type === 'text_input' ? 'abierta' : targetNode.type === 'free_text' ? 'captura' : 'pregunta'}
+                  {targetNode.type === 'text_message' ? 'cierre' : targetNode.type === 'text_input' ? 'abierta' : targetNode.type === 'list_message' ? 'lista' : targetNode.type === 'free_text' ? 'captura' : 'pregunta'}
                 </Badge>
               )}
             </div>
@@ -131,6 +131,6 @@ export function FreeTextCard({ node, nodes, hasError, hasWarning, hasAssignment,
 
 function nodeLabel(n: FlowNode, id: string): string {
   const body = 'body' in n ? n.body : ''
-  const prefix = n.type === 'text_message' ? 'Cierre' : n.type === 'text_input' ? 'Abierta' : n.type === 'free_text' ? 'Captura' : 'Pregunta'
+  const prefix = n.type === 'text_message' ? 'Cierre' : n.type === 'text_input' ? 'Abierta' : n.type === 'list_message' ? 'Lista' : n.type === 'free_text' ? 'Captura' : 'Pregunta'
   return `${prefix}: ${body?.slice(0, 30) || id}`
 }
