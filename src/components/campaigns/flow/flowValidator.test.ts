@@ -243,3 +243,144 @@ describe('validateFlowDefinition — avisos de asignación (warnings)', () => {
     expect(codes(validateFlowDefinition(flow))).toContain('BRANCH_WITHOUT_ASSIGNMENT')
   })
 })
+
+describe('validateFlowDefinition — list_message', () => {
+  function listFlow(over: Partial<Record<string, unknown>> = {}): FlowDefinition {
+    return {
+      nodes: {
+        list: {
+          id: 'list',
+          type: 'list_message',
+          body: '¿Qué te interesa?',
+          buttonText: 'Ver opciones',
+          rows: [
+            { id: 'r1', title: 'Maquillaje', description: 'Labiales, bases' },
+            { id: 'r2', title: 'Skincare' },
+          ],
+          transitions: { r1: 'closing', r2: 'closing' },
+          onFreeText: 'reprompt',
+          ...over,
+        },
+        closing: { id: 'closing', type: 'text_message', body: '¡Gracias!' },
+      },
+    }
+  }
+
+  it('list_message válido → []', () => {
+    expect(errors(validateFlowDefinition(listFlow()))).toEqual([])
+  })
+  it('list_message como entry node es válido', () => {
+    const flow: FlowDefinition = {
+      entryNodeId: 'list',
+      nodes: {
+        list: {
+          id: 'list', type: 'list_message', body: '¿?', buttonText: 'Ver opciones',
+          rows: [{ id: 'r1', title: 'A' }], transitions: { r1: 'closing' }, onFreeText: 'reprompt',
+        },
+        closing: { id: 'closing', type: 'text_message', body: 'g' },
+      },
+    }
+    expect(errors(validateFlowDefinition(flow))).toEqual([])
+  })
+  it('list_message con header y footer → válido', () => {
+    expect(errors(validateFlowDefinition(listFlow({ header: 'Título', footer: 'Pie' })))).toEqual([])
+  })
+  it('body vacío → LIST_BODY_EMPTY', () => {
+    expect(codes(validateFlowDefinition(listFlow({ body: '' })))).toContain('LIST_BODY_EMPTY')
+  })
+  it('buttonText vacío → LIST_BUTTON_TEXT_EMPTY', () => {
+    expect(codes(validateFlowDefinition(listFlow({ buttonText: '' })))).toContain('LIST_BUTTON_TEXT_EMPTY')
+  })
+  it('rows vacío → LIST_ROWS_EMPTY', () => {
+    expect(codes(validateFlowDefinition(listFlow({ rows: [] })))).toContain('LIST_ROWS_EMPTY')
+  })
+  it('rows con 11 elementos → LIST_ROWS_TOO_MANY', () => {
+    const rows = Array.from({ length: 11 }, (_, i) => ({ id: `r${i + 1}`, title: `Opción ${i + 1}` }))
+    expect(codes(validateFlowDefinition(listFlow({ rows })))).toContain('LIST_ROWS_TOO_MANY')
+  })
+  it('row con title vacío → LIST_ROW_TITLE_EMPTY', () => {
+    const rows = [{ id: 'r1', title: '' }]
+    expect(codes(validateFlowDefinition(listFlow({ rows })))).toContain('LIST_ROW_TITLE_EMPTY')
+  })
+  it('row con id duplicado → LIST_ROW_ID_DUPLICATE', () => {
+    const rows = [{ id: 'r1', title: 'A' }, { id: 'r1', title: 'B' }]
+    expect(codes(validateFlowDefinition(listFlow({ rows })))).toContain('LIST_ROW_ID_DUPLICATE')
+  })
+  it('transition a nodo inexistente → NODE_REF_NOT_FOUND', () => {
+    expect(codes(validateFlowDefinition(listFlow({ transitions: { r1: 'no_existe' } })))).toContain('NODE_REF_NOT_FOUND')
+  })
+  it('row sin destino → BRANCH_NOT_TERMINATED', () => {
+    const flow: FlowDefinition = {
+      nodes: {
+        list: {
+          id: 'list', type: 'list_message', body: '¿?', buttonText: 'Ver opciones',
+          rows: [{ id: 'r1', title: 'A' }], transitions: {}, onFreeText: 'reprompt',
+        },
+      },
+    }
+    expect(codes(validateFlowDefinition(flow))).toContain('BRANCH_NOT_TERMINATED')
+  })
+  it('onFreeText distinto de reprompt → ON_FREE_TEXT_UNSUPPORTED', () => {
+    expect(codes(validateFlowDefinition(listFlow({ onFreeText: 'skip' })))).toContain('ON_FREE_TEXT_UNSUPPORTED')
+  })
+  it('body con más de 1024 chars → LIST_BODY_TOO_LONG', () => {
+    expect(codes(validateFlowDefinition(listFlow({ body: 'x'.repeat(1025) })))).toContain('LIST_BODY_TOO_LONG')
+  })
+  it('buttonText con más de 20 chars → LIST_BUTTON_TEXT_TOO_LONG', () => {
+    expect(codes(validateFlowDefinition(listFlow({ buttonText: 'x'.repeat(21) })))).toContain('LIST_BUTTON_TEXT_TOO_LONG')
+  })
+  it('header con más de 60 chars → LIST_HEADER_TOO_LONG', () => {
+    expect(codes(validateFlowDefinition(listFlow({ header: 'x'.repeat(61) })))).toContain('LIST_HEADER_TOO_LONG')
+  })
+  it('footer con más de 60 chars → LIST_FOOTER_TOO_LONG', () => {
+    expect(codes(validateFlowDefinition(listFlow({ footer: 'x'.repeat(61) })))).toContain('LIST_FOOTER_TOO_LONG')
+  })
+  it('row.title con más de 24 chars → LIST_ROW_TITLE_TOO_LONG', () => {
+    const rows = [{ id: 'r1', title: 'x'.repeat(25) }]
+    expect(codes(validateFlowDefinition(listFlow({ rows })))).toContain('LIST_ROW_TITLE_TOO_LONG')
+  })
+  it('row.description con más de 72 chars → LIST_ROW_DESCRIPTION_TOO_LONG', () => {
+    const rows = [{ id: 'r1', title: 'A', description: 'x'.repeat(73) }]
+    expect(codes(validateFlowDefinition(listFlow({ rows })))).toContain('LIST_ROW_DESCRIPTION_TOO_LONG')
+  })
+  it('entryNodeId apuntando a list_message → válido', () => {
+    const flow = { entryNodeId: 'list', nodes: { list: { id: 'list', type: 'list_message', body: '¿?', buttonText: 'V', rows: [{ id: 'r1', title: 'A' }], transitions: { r1: 'closing' }, onFreeText: 'reprompt' }, closing: { id: 'closing', type: 'text_message', body: 'g' } } }
+    expect(errors(validateFlowDefinition(flow))).toEqual([])
+  })
+  it('entryNodeId apuntando a text_message → ENTRY_NODE_INVALID', () => {
+    const flow = { entryNodeId: 'closing', nodes: { list: { id: 'list', type: 'list_message', body: '¿?', buttonText: 'V', rows: [{ id: 'r1', title: 'A' }], transitions: { r1: 'closing' }, onFreeText: 'reprompt' }, closing: { id: 'closing', type: 'text_message', body: 'g' } } }
+    expect(codes(validateFlowDefinition(flow))).toContain('ENTRY_NODE_INVALID')
+  })
+  it('ciclo que incluye list_message → CYCLE', () => {
+    const flow: FlowDefinition = {
+      nodes: {
+        list: { id: 'list', type: 'list_message', body: 'A', buttonText: 'V', rows: [{ id: 'r1', title: 'X' }], transitions: { r1: 'list2' }, onFreeText: 'reprompt' },
+        list2: { id: 'list2', type: 'list_message', body: 'B', buttonText: 'V', rows: [{ id: 'r1', title: 'Y' }], transitions: { r1: 'list' }, onFreeText: 'reprompt' },
+      },
+    }
+    expect(codes(validateFlowDefinition(flow))).toContain('CYCLE')
+  })
+  it('list_message como entry con ciclo → CYCLE', () => {
+    const flow: FlowDefinition = {
+      entryNodeId: 'list',
+      nodes: {
+        list: { id: 'list', type: 'list_message', body: 'A', buttonText: 'V', rows: [{ id: 'r1', title: 'X' }], transitions: { r1: 'closing' }, onFreeText: 'reprompt' },
+        closing: { id: 'closing', type: 'text_message', body: 'g', nextNodeId: 'list' },
+      },
+    }
+    expect(codes(validateFlowDefinition(flow))).toContain('CYCLE')
+  })
+  it('rama terminal (row → text_message sin next) sin asignación → BRANCH_WITHOUT_ASSIGNMENT (warning)', () => {
+    const flow = listFlow()
+    const w = validateFlowDefinition(flow).find(i => i.code === 'BRANCH_WITHOUT_ASSIGNMENT')
+    expect(w).toBeDefined(); expect(w!.severity).toBe('warning')
+  })
+  it('list_message con asignación heredada que llega a text_message con asignación propia → ASSIGNMENT_REDUNDANT (warning)', () => {
+    const flow = listFlow()
+    ;(flow.nodes.closing as { assignment?: unknown }).assignment = { mode: 'manual' }
+    flow.nodes.closing2 = { id: 'closing2', type: 'text_message', body: 'Fin', assignment: { mode: 'manual' } }
+    ;(flow.nodes.closing as { nextNodeId?: string }).nextNodeId = 'closing2'
+    const r = validateFlowDefinition(flow).find(i => i.code === 'ASSIGNMENT_REDUNDANT' && i.field.includes('closing2'))
+    expect(r).toBeDefined(); expect(r!.severity).toBe('warning')
+  })
+})
