@@ -3,7 +3,7 @@ import { render, screen, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { FlowEditor } from './FlowEditor'
-import { newInteractiveNode, newTextInputNode, newListMessageNode, type FlowDefinition, type InteractiveButtonsNode } from './flowModel'
+import { newInteractiveNode, newTextInputNode, newListMessageNode, type FlowDefinition, type InteractiveButtonsNode, type ListMessageNode } from './flowModel'
 
 vi.mock('@/lib/api/matcher-dictionaries', () => ({
   fetchDictionaries: vi.fn(async () => [
@@ -61,14 +61,24 @@ describe('FlowEditor', () => {
     expect(screen.getByText(/no conduce a un cierre/)).toBeInTheDocument()
   })
 
-  it('empty state: "Añadir bienvenida" crea el nodo welcome', () => {
+  it('empty state: bienvenida con botones crea nodo interactive_buttons', () => {
     let next: FlowDefinition | undefined
     render(<FlowEditor value={{ nodes: {} } as unknown as FlowDefinition} onChange={(n) => (next = n)} />)
-    fireEvent.click(screen.getByRole('button', { name: /Añadir bienvenida/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Bienvenida con botones/ }))
     const nodes = (next as FlowDefinition).nodes
     expect(nodes.welcome).toBeDefined()
     expect((nodes.welcome as InteractiveButtonsNode).type).toBe('interactive_buttons')
     expect((next as FlowDefinition).entryNodeId).toBe('welcome')
+  })
+
+  it('empty state: bienvenida con lista crea nodo list_message', () => {
+    let next: FlowDefinition | undefined
+    render(<FlowEditor value={{ nodes: {} } as unknown as FlowDefinition} onChange={(n) => (next = n)} />)
+    fireEvent.click(screen.getByRole('button', { name: /Bienvenida con lista/ }))
+    const nodes = (next as unknown as FlowDefinition).nodes
+    expect(nodes.welcome).toBeDefined()
+    expect((nodes.welcome as ListMessageNode).type).toBe('list_message')
+    expect((next as unknown as FlowDefinition).entryNodeId).toBe('welcome')
   })
 })
 describe('FlowEditor — text_input', () => {

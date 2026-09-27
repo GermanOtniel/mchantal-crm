@@ -55,6 +55,7 @@ import {
   setListTransition,
   findEntryNodeId,
   newInteractiveNode,
+  newListMessageNode,
   removeButton,
   removeNode,
   setButtonTitle,
@@ -110,14 +111,23 @@ export function FlowEditor({ value, onChange }: Props) {
     return (
       <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-surface-border bg-surface-card p-8 text-center">
         <MessagesSquare className="size-8 text-text-muted" />
-        <p className="text-sm text-text-muted">Aún no hay conversación. Empieza con el mensaje de bienvenida.</p>
-        <Button
-          type="button"
-          onClick={() => onChange({ entryNodeId: 'welcome', nodes: { welcome: newInteractiveNode('welcome', 'Hola {{folio}}, ¿qué te trae aquí?') } })}
-          className="gap-1.5"
-        >
-          <Plus className="size-4" /> Añadir bienvenida
-        </Button>
+        <p className="text-sm text-text-muted">Aún no hay conversación. Elige el tipo de mensaje de bienvenida.</p>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <Button
+            type="button"
+            onClick={() => onChange({ entryNodeId: 'welcome', nodes: { welcome: newInteractiveNode('welcome', 'Hola {{folio}}, ¿qué te trae aquí?') } })}
+            className="gap-1.5"
+          >
+            <MessagesSquare className="size-4" /> Bienvenida con botones (3)
+          </Button>
+          <Button
+            type="button"
+            onClick={() => onChange({ entryNodeId: 'welcome', nodes: { welcome: newListMessageNode('welcome', 'Hola {{folio}}, ¿qué te interesa?') } })}
+            className="gap-1.5"
+          >
+            <List className="size-4" /> Bienvenida con lista (10)
+          </Button>
+        </div>
       </div>
     )
   }
