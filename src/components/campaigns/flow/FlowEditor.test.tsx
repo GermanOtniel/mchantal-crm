@@ -3,7 +3,7 @@ import { render, screen, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { FlowEditor } from './FlowEditor'
-import { newInteractiveNode, newTextInputNode, type FlowDefinition, type InteractiveButtonsNode } from './flowModel'
+import { newInteractiveNode, newTextInputNode, newListMessageNode, type FlowDefinition, type InteractiveButtonsNode } from './flowModel'
 
 vi.mock('@/lib/api/matcher-dictionaries', () => ({
   fetchDictionaries: vi.fn(async () => [
@@ -240,5 +240,136 @@ describe('FlowEditor — asignación en cierre y captura libre', () => {
     const card = screen.getByTestId('card-closing')
     expect(card.className).toMatch(/border-warning/)
     expect(card.className).not.toMatch(/border-destructive/)
+  })
+})
+
+describe('FlowEditor — list_message', () => {
+  function renderWithProviders(value: FlowDefinition, onChange: (n: FlowDefinition) => void = () => {}) {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    return render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <FlowEditor value={value} onChange={onChange} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+  }
+
+  function listFlow(): FlowDefinition {
+    return {
+      entryNodeId: 'list',
+      nodes: {
+        list: {
+          ...newListMessageNode('list', '¿Qué te interesa?'),
+        },
+      },
+    } as unknown as FlowDefinition
+  }
+
+  it('muestra ListCard con badge "Lista"', () => {
+    const { container } = renderWithProviders(listFlow())
+    const card = screen.getByTestId('card-list')
+    expect(within(card).getByText('Lista')).toBeInTheDocument()
+  })
+
+  it('muestra el body en un textarea', () => {
+    renderWithProviders(listFlow())
+    expect(screen.getByDisplayValue('¿Qué te interesa?')).toBeInTheDocument()
+  })
+
+  it('muestra buttonText en un input', () => {
+    renderWithProviders(listFlow())
+    expect(screen.getByDisplayValue('Ver opciones')).toBeInTheDocument()
+  })
+
+  it('escribir en el body actualiza el nodo', () => {
+    let next: FlowDefinition | undefined
+    renderWithProviders(listFlow(), (n) => (next = n))
+    const bodyTextarea = screen.getByDisplayValue('¿Qué te interesa?')
+    fireEvent.change(bodyTextarea, { target: { value: '¿Qué quieres comprar?' } })
+    const list = (next as FlowDefinition).nodes.list as { body: string }
+    expect(list.body).toBe('¿Qué quieres comprar?')
+  })
+
+  it('escribir en buttonText actualiza el nodo', () => {
+    let next: FlowDefinition | undefined
+    renderWithProviders(listFlow(), (n) => (next = n))
+    const btnInput = screen.getByDisplayValue('Ver opciones')
+    fireEvent.change(btnInput, { target: { value: 'Elegir' } })
+    const list = (next as FlowDefinition).nodes.list as { buttonText: string }
+    expect(list.buttonText).toBe('Elegir')
+  })
+
+  it('escribir en header actualiza el nodo', () => {
+    let next: FlowDefinition | undefined
+    renderWithProviders(listFlow(), (n) => (next = n))
+    const headerInput = screen.getByPlaceholderText('Título (opcional)')
+    fireEvent.change(headerInput, { target: { value: 'Catálogo' } })
+    const list = (next as FlowDefinition).nodes.list as { header?: string }
+    expect(list.header).toBe('Catálogo')
+  })
+
+  it('escribir en footer actualiza el nodo', () => {
+    let next: FlowDefinition | undefined
+    renderWithProviders(listFlow(), (n) => (next = n))
+    const footerInput = screen.getByPlaceholderText('Pie (opcional)')
+    fireEvent.change(footerInput, { target: { value: 'Gracias' } })
+    const list = (next as FlowDefinition).nodes.list as { footer?: string }
+    expect(list.footer).toBe('Gracias')
+  })
+
+  it('muestra rows con input de título y descripción', () => {
+    renderWithProviders(listFlow())
+    expect(screen.getByDisplayValue('Opción 1')).toBeInTheDocument()
+  })
+
+  it('escribir el título de una row actualiza el nodo', () => {
+    let next: FlowDefinition | undefined
+    renderWithProviders(listFlow(), (n) => (next = n))
+    const titleInput = screen.getByDisplayValue('Opción 1')
+    fireEvent.change(titleInput, { target: { value: 'Maquillaje' } })
+    const list = (next as FlowDefinition).nodes.list as { rows: { id: string; title: string }[] }
+    expect(list.rows[0].title).toBe('Maquillaje')
+  })
+
+  it('botón "Agregar opción" agrega una row', () => {
+    let next: FlowDefinition | undefined
+    renderWithProviders(listFlow(), (n) => (next = n))
+    fireEvent.click(screen.getByRole('button', { name: /Agregar opción/ }))
+    const list = (next as FlowDefinition).nodes.list as { rows: { id: string }[] }
+    expect(list.rows).toHaveLength(2)
+  })
+
+  it('botón "Agregar opción" se deshabilita cuando hay 10 rows', () => {
+    const flow = listFlow()
+    const list = flow.nodes.list as { rows: { id: string; title: string }[] }
+    while (list.rows.length < 10) {
+      list.rows.push({ id: `r${list.rows.length + 1}`, title: `Opción ${list.rows.length + 1}` })
+    }
+    renderWithProviders(flow)
+    expect(screen.getByRole('button', { name: /Agregar opción/ })).toBeDisabled()
+  })
+
+  it('muestra contador N/10', () => {
+    renderWithProviders(listFlow())
+    expect(screen.getByText('1/10')).toBeInTheDocument()
+  })
+
+  it('eliminar row funciona con callback', () => {
+    let next: FlowDefinition | undefined
+    const flow = listFlow()
+    const list = flow.nodes.list as { rows: { id: string; title: string }[] }
+    list.rows.push({ id: 'r2', title: 'Skincare' })
+    renderWithProviders(flow, (n) => (next = n))
+    const deleteButtons = screen.getAllByLabelText('Eliminar opción')
+    fireEvent.click(deleteButtons[0])
+    const result = (next as FlowDefinition).nodes.list as { rows: { id: string }[] }
+    expect(result.rows).toHaveLength(1)
+    expect(result.rows[0].id).toBe('r2')
+  })
+
+  it('data-testid card-{node.id} presente', () => {
+    renderWithProviders(listFlow())
+    expect(screen.getByTestId('card-list')).toBeInTheDocument()
   })
 })
