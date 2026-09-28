@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   MAX_BUTTONS,
+  MAX_LIST_ROWS,
   generateId,
   newInteractiveNode,
   newTextNode,
@@ -17,7 +18,25 @@ import {
   newTextInputNode,
   setTextMessageAssignment,
   setFreeTextAssignment,
+  newListMessageNode,
+  addListRow,
+  removeListRow,
+  setRowTitle,
+  setRowDescription,
+  setListButtonText,
+  setListHeader,
+  setListFooter,
+  setListTransition,
+  addListMessageChildQuestion,
+  addListMessageClosingMessage,
+  addListMessageTextInputChild,
+  addListMessageFreeTextChild,
+  addListMessageChild,
+  addTextInputListMessageChild,
+  addTextInputDefaultListMessage,
+  addFreeTextNextListMessage,
   type FlowDefinition,
+  type InteractiveButtonsNode,
 } from './flowModel'
 
 const welcome = () => newInteractiveNode('welcome', 'Hola?')
@@ -182,5 +201,230 @@ describe('removeNode — text_input', () => {
     const ask = next.nodes.ask as { defaultTransition?: string; transitions: Record<string, string> }
     expect(ask.defaultTransition).toBeUndefined()
     expect(ask.transitions.jalisco).toBe('')
+  })
+})
+
+describe('flowModel — list_message', () => {
+  const listNode = () => newListMessageNode('q1', '¿Qué te interesa?')
+
+  it('newListMessageNode tiene type list_message, 1 row default, buttonText "Ver opciones", onFreeText reprompt', () => {
+    const n = listNode()
+    expect(n.type).toBe('list_message')
+    expect(n.rows).toHaveLength(1)
+    expect(n.rows[0]).toEqual({ id: 'r1', title: 'Opción 1' })
+    expect(n.buttonText).toBe('Ver opciones')
+    expect(n.transitions.r1).toBe('')
+    expect(n.onFreeText).toBe('reprompt')
+    expect(n.body).toBe('¿Qué te interesa?')
+  })
+
+  it('newListMessageNode default body is empty string', () => {
+    const n = newListMessageNode('q2')
+    expect(n.body).toBe('')
+  })
+
+  it('addListRow agrega row con id único y sync de transitions', () => {
+    const n = addListRow(listNode(), { title: 'Skincare' })
+    expect(n.rows).toHaveLength(2)
+    expect(n.rows[1].title).toBe('Skincare')
+    expect(n.transitions[n.rows[1].id]).toBe('')
+    expect(Object.keys(n.transitions)).toHaveLength(2)
+  })
+
+  it('addListRow respeta MAX_LIST_ROWS (10)', () => {
+    let n = listNode()
+    for (let i = 0; i < 20; i++) n = addListRow(n, { title: `Opción ${i + 2}` })
+    expect(n.rows).toHaveLength(MAX_LIST_ROWS)
+  })
+
+  it('addListRow respeta id personalizado', () => {
+    const n = addListRow(listNode(), { title: 'X', id: 'custom' })
+    expect(n.rows[1].id).toBe('custom')
+    expect(n.transitions.custom).toBe('')
+  })
+
+  it('addListRow evita colisión de ids', () => {
+    const n = addListRow(listNode(), { title: 'X', id: 'r1' })
+    // r1 ya existe → debe generar uno distinto
+    expect(n.rows[1].id).not.toBe('r1')
+  })
+
+  it('removeListRow elimina la row y su transition', () => {
+    let n = addListRow(listNode(), { title: 'Skincare' })
+    const secondId = n.rows[1].id
+    n = removeListRow(n, 'r1')
+    expect(n.rows.map((r: { id: string }) => r.id)).not.toContain('r1')
+    expect(n.transitions).not.toHaveProperty('r1')
+    expect(n.rows).toHaveLength(1)
+    expect(n.rows[0].id).toBe(secondId)
+  })
+
+  it('setRowTitle actualiza el título de la row', () => {
+    const n = setRowTitle(listNode(), 'r1', 'Nuevo título')
+    expect(n.rows[0].title).toBe('Nuevo título')
+  })
+
+  it('setRowDescription actualiza la descripción de la row', () => {
+    const n = setRowDescription(listNode(), 'r1', 'Una descripción')
+    expect(n.rows[0].description).toBe('Una descripción')
+  })
+
+  it('setListButtonText actualiza buttonText', () => {
+    const n = setListButtonText(listNode(), 'Elegir')
+    expect(n.buttonText).toBe('Elegir')
+  })
+
+  it('setListHeader actualiza header', () => {
+    const n = setListHeader(listNode(), 'Título')
+    expect(n.header).toBe('Título')
+  })
+
+  it('setListHeader con undefined limpia header', () => {
+    const n = setListHeader(setListHeader(listNode(), 'Título'), undefined)
+    expect(n.header).toBeUndefined()
+  })
+
+  it('setListFooter actualiza footer', () => {
+    const n = setListFooter(listNode(), 'Pie')
+    expect(n.footer).toBe('Pie')
+  })
+
+  it('setListFooter con undefined limpia footer', () => {
+    const n = setListFooter(setListFooter(listNode(), 'Pie'), undefined)
+    expect(n.footer).toBeUndefined()
+  })
+
+  it('setListTransition enlaza el row al destino', () => {
+    const n = setListTransition(listNode(), 'r1', 'targetId')
+    expect(n.transitions.r1).toBe('targetId')
+  })
+})
+
+describe('flowModel — list_message como padre (hijos)', () => {
+  const defWithList = (): FlowDefinition =>
+    ({ nodes: { list: newListMessageNode('list', '¿Qué?') } } as unknown as FlowDefinition)
+
+  it('addListMessageChildQuestion crea interactive_buttons hija y enlaza via setListTransition', () => {
+    const next = addListMessageChildQuestion(defWithList(), 'list', 'r1')
+    const parent = next.nodes.list as ReturnType<typeof newListMessageNode>
+    const targetId = parent.transitions.r1
+    expect(targetId).not.toBe('')
+    expect(next.nodes[targetId].type).toBe('interactive_buttons')
+  })
+
+  it('addListMessageClosingMessage crea text_message hija sin nextNodeId', () => {
+    const next = addListMessageClosingMessage(defWithList(), 'list', 'r1')
+    const parent = next.nodes.list as ReturnType<typeof newListMessageNode>
+    const target = next.nodes[parent.transitions.r1]
+    expect(target.type).toBe('text_message')
+    expect((target as { nextNodeId?: string }).nextNodeId).toBeUndefined()
+  })
+
+  it('addListMessageTextInputChild crea text_input hija', () => {
+    const next = addListMessageTextInputChild(defWithList(), 'list', 'r1')
+    const parent = next.nodes.list as ReturnType<typeof newListMessageNode>
+    expect(next.nodes[parent.transitions.r1].type).toBe('text_input')
+  })
+
+  it('addListMessageFreeTextChild crea free_text hija', () => {
+    const next = addListMessageFreeTextChild(defWithList(), 'list', 'r1')
+    const parent = next.nodes.list as ReturnType<typeof newListMessageNode>
+    expect(next.nodes[parent.transitions.r1].type).toBe('free_text')
+  })
+})
+
+describe('flowModel — list_message como hijo de otros nodos', () => {
+  it('addListMessageChild crea list_message hija de interactive_buttons', () => {
+    const def = { nodes: { welcome: newInteractiveNode('welcome', 'Hola?') } } as unknown as FlowDefinition
+    const next = addListMessageChild(def, 'welcome', 'b1')
+    const parent = next.nodes.welcome as InteractiveButtonsNode
+    const targetId = parent.transitions.b1
+    expect(targetId).not.toBe('')
+    expect(next.nodes[targetId].type).toBe('list_message')
+  })
+
+  it('addTextInputListMessageChild crea list_message hija de text_input categoría', () => {
+    const def = {
+      nodes: {
+        welcome: { ...newInteractiveNode('welcome', '?'), transitions: { b1: 'ask' } } as never,
+        ask: { id: 'ask', type: 'text_input', body: '¿?', storeAs: 'x', matcher: { dictionaryId: 'd' }, transitions: {} } as never,
+      },
+    } as unknown as FlowDefinition
+    const next = addTextInputListMessageChild(def, 'ask', 'jalisco')
+    const ask = next.nodes.ask as { transitions: Record<string, string> }
+    expect(ask.transitions.jalisco).not.toBe('')
+    expect(next.nodes[ask.transitions.jalisco].type).toBe('list_message')
+  })
+
+  it('addTextInputDefaultListMessage crea list_message como defaultTransition de text_input', () => {
+    const def = {
+      nodes: {
+        welcome: { ...newInteractiveNode('welcome', '?'), transitions: { b1: 'ask' } } as never,
+        ask: { id: 'ask', type: 'text_input', body: '¿?', storeAs: 'x', matcher: { dictionaryId: 'd' }, transitions: {} } as never,
+      },
+    } as unknown as FlowDefinition
+    const next = addTextInputDefaultListMessage(def, 'ask')
+    const ask = next.nodes.ask as { defaultTransition?: string }
+    expect(ask.defaultTransition).toBeDefined()
+    expect(next.nodes[ask.defaultTransition!].type).toBe('list_message')
+  })
+
+  it('addFreeTextNextListMessage crea list_message como nextNodeId de free_text', () => {
+    const def = {
+      nodes: {
+        welcome: { ...newInteractiveNode('welcome', '?'), transitions: { b1: 'capture' } } as never,
+        capture: { id: 'capture', type: 'free_text', body: '¿?', storeAs: 'x' } as never,
+      },
+    } as unknown as FlowDefinition
+    const next = addFreeTextNextListMessage(def, 'capture')
+    const capture = next.nodes.capture as { nextNodeId?: string }
+    expect(capture.nextNodeId).toBeDefined()
+    expect(next.nodes[capture.nextNodeId!].type).toBe('list_message')
+  })
+})
+
+describe('flowModel — findEntryNodeId con list_message', () => {
+  it('acepta list_message como entry node (entryNodeId)', () => {
+    const def = {
+      entryNodeId: 'list',
+      nodes: { list: newListMessageNode('list', '¿Qué?') },
+    } as unknown as FlowDefinition
+    expect(findEntryNodeId(def)).toBe('list')
+  })
+
+  it('cae a welcome si es list_message', () => {
+    const def = {
+      nodes: { q: newListMessageNode('q', 'x'), welcome: newListMessageNode('welcome', 'w') },
+    } as unknown as FlowDefinition
+    expect(findEntryNodeId(def)).toBe('welcome')
+  })
+
+  it('devuelve el primer list_message si no hay interactive_buttons', () => {
+    const def = {
+      nodes: { a: newTextNode('a', 'x'), list: newListMessageNode('list', '¿Qué?') },
+    } as unknown as FlowDefinition
+    expect(findEntryNodeId(def)).toBe('list')
+  })
+
+  it('no requiere interactive_buttons: list_message solo es entry válido', () => {
+    const def = {
+      nodes: { list: newListMessageNode('list', 'L') },
+    } as unknown as FlowDefinition
+    expect(findEntryNodeId(def)).toBe('list')
+  })
+})
+
+describe('flowModel — removeNode con list_message', () => {
+  it('borra el nodo y limpia transitions de list_message que apuntaban a él', () => {
+    const def = {
+      nodes: {
+        list: { ...newListMessageNode('list', '¿?'), transitions: { r1: 'target' } } as never,
+        target: newTextNode('target', 'fin'),
+      },
+    } as unknown as FlowDefinition
+    const next = removeNode(def, 'target')
+    expect(next.nodes.target).toBeUndefined()
+    const list = next.nodes.list as { transitions: Record<string, string> }
+    expect(list.transitions.r1).toBe('')
   })
 })

@@ -1,4 +1,4 @@
-import { ChevronRight, ChevronDown, Trash2, MessagesSquare, MessageSquare, Sparkles, PenLine } from 'lucide-react'
+import { ChevronRight, ChevronDown, Trash2, MessagesSquare, MessageSquare, Sparkles, PenLine, List } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -30,9 +30,10 @@ type Props = {
   onAddSubQuestion: () => void
   onAddOpen: () => void
   onAddFreeText: () => void
+  onAddListMessage: () => void
 }
 
-export function FreeTextCard({ node, nodes, hasError, hasWarning, hasAssignment, inheritedFrom, isCollapsed, onToggle, onUpdate, onRemove, onAddClosing, onAddSubQuestion, onAddOpen, onAddFreeText }: Props) {
+export function FreeTextCard({ node, nodes, hasError, hasWarning, hasAssignment, inheritedFrom, isCollapsed, onToggle, onUpdate, onRemove, onAddClosing, onAddSubQuestion, onAddOpen, onAddFreeText, onAddListMessage }: Props) {
   const nodeOptions = Object.entries(nodes).filter(([id]) => id !== node.id)
   const target = node.nextNodeId ?? ''
   const targetNode = target ? nodes[target] : undefined
@@ -90,7 +91,7 @@ export function FreeTextCard({ node, nodes, hasError, hasWarning, hasAssignment,
               </select>
               {targetNode && (
                 <Badge variant="outline" className="border-surface-border text-text-muted">
-                  {targetNode.type === 'text_message' ? 'cierre' : targetNode.type === 'text_input' ? 'abierta' : targetNode.type === 'free_text' ? 'captura' : 'pregunta'}
+                  {targetNode.type === 'text_message' ? 'cierre' : targetNode.type === 'text_input' ? 'abierta' : targetNode.type === 'list_message' ? 'lista' : targetNode.type === 'free_text' ? 'captura' : 'pregunta'}
                 </Badge>
               )}
             </div>
@@ -104,6 +105,9 @@ export function FreeTextCard({ node, nodes, hasError, hasWarning, hasAssignment,
                 </Button>
                 <Button variant="outline" size="xs" type="button" onClick={onAddFreeText} className="gap-1">
                   <PenLine className="size-3" /> Captura libre
+                </Button>
+                <Button variant="outline" size="xs" type="button" onClick={onAddListMessage} className="gap-1">
+                  <List className="size-3" /> Lista
                 </Button>
                 <Button variant="outline" size="xs" type="button" onClick={onAddClosing} className="gap-1">
                   <MessageSquare className="size-3" /> Cierre
@@ -127,6 +131,6 @@ export function FreeTextCard({ node, nodes, hasError, hasWarning, hasAssignment,
 
 function nodeLabel(n: FlowNode, id: string): string {
   const body = 'body' in n ? n.body : ''
-  const prefix = n.type === 'text_message' ? 'Cierre' : n.type === 'text_input' ? 'Abierta' : n.type === 'free_text' ? 'Captura' : 'Pregunta'
+  const prefix = n.type === 'text_message' ? 'Cierre' : n.type === 'text_input' ? 'Abierta' : n.type === 'list_message' ? 'Lista' : n.type === 'free_text' ? 'Captura' : 'Pregunta'
   return `${prefix}: ${body?.slice(0, 30) || id}`
 }

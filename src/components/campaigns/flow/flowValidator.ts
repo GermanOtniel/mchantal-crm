@@ -2,12 +2,13 @@
 import { validateAssignmentDirective } from '@/lib/matcher/assignment-validator'
 import type {
   InteractiveButtonsNode,
+  ListMessageNode,
   TextMessageNode,
   TextInputNode,
   FreeTextNode,
 } from './flowModel'
 
-export type { FlowDefinition, FlowNode, InteractiveButtonsNode, TextMessageNode, TextInputNode } from './flowModel'
+export type { FlowDefinition, FlowNode, InteractiveButtonsNode, ListMessageNode, TextMessageNode, TextInputNode } from './flowModel'
 export type ValidationIssue = { field: string; code: string; message: string; severity?: 'error' | 'warning' }
 
 const MAX_BUTTONS = 3
@@ -33,8 +34,8 @@ export function validateFlowDefinition(flow: unknown): ValidationIssue[] {
   const entryNodeIdRaw = (flow as { entryNodeId?: unknown } | null)?.entryNodeId
   if (entryNodeIdRaw !== undefined) {
     const target = nodes[entryNodeIdRaw as string] as { type?: string } | undefined
-    if (!target || target.type !== 'interactive_buttons') {
-      issues.push(issue('flow.entryNodeId', 'ENTRY_NODE_INVALID', 'entryNodeId no apunta a un nodo interactive_buttons existente.'))
+    if (!target || (target.type !== 'interactive_buttons' && target.type !== 'list_message')) {
+      issues.push(issue('flow.entryNodeId', 'ENTRY_NODE_INVALID', 'entryNodeId no apunta a un nodo interactive_buttons o list_message existente.'))
     }
   }
 
@@ -89,6 +90,8 @@ export function validateFlowDefinition(flow: unknown): ValidationIssue[] {
       validateTextInput(base, node as unknown as TextInputNode, nodeIds, issues)
     } else if (node.type === 'free_text') {
       validateFreeText(base, node as unknown as FreeTextNode, nodeIds, issues)
+    } else if (node.type === 'list_message') {
+      validateListMessage(base, node as unknown as ListMessageNode, nodeIds, issues)
     }
   }
 
@@ -102,16 +105,16 @@ export function validateFlowDefinition(flow: unknown): ValidationIssue[] {
   return issues
 }
 
-/** Resuelve la entrada: entryNodeId (válido) → 'welcome' (interactive) → primer interactive. */
+/** Resuelve la entrada: entryNodeId (válido) → 'welcome' (interactive/list) → primer interactive/list. */
 function resolveEntry(nodes: Record<string, unknown>, entryNodeId?: string): string | null {
   if (entryNodeId) {
     const n = nodes[entryNodeId] as { type?: string } | undefined
-    if (n && n.type === 'interactive_buttons') return entryNodeId
+    if (n && (n.type === 'interactive_buttons' || n.type === 'list_message')) return entryNodeId
   }
   const welcome = nodes['welcome'] as { type?: string } | undefined
-  if (welcome && welcome.type === 'interactive_buttons') return 'welcome'
+  if (welcome && (welcome.type === 'interactive_buttons' || welcome.type === 'list_message')) return 'welcome'
   const first = (Object.values(nodes) as { id?: string; type?: string }[]).find(
-    (n) => isPlainObject(n) && n.type === 'interactive_buttons'
+    (n) => isPlainObject(n) && (n.type === 'interactive_buttons' || n.type === 'list_message')
   )
   return first?.id ?? null
 }
@@ -182,11 +185,70 @@ function validateFreeText(
   }
 }
 
+const MAX_LIST_ROWS = 10
+
+function validateListMessage(
+  base: string,
+  node: ListMessageNode,
+  nodeIds: Set<string>,
+  issues: ValidationIssue[]
+): void {
+  if (typeof node.body !== 'string' || node.body.trim() === '') {
+    issues.push(issue(`${base}.body`, 'LIST_BODY_EMPTY', 'El body de la lista no puede estar vacío.'))
+  } else if (node.body.length > 1024) {
+    issues.push(issue(`${base}.body`, 'LIST_BODY_TOO_LONG', 'El body excede 1024 caracteres.'))
+  }
+  if (typeof node.buttonText !== 'string' || node.buttonText.trim() === '') {
+    issues.push(issue(`${base}.buttonText`, 'LIST_BUTTON_TEXT_EMPTY', 'buttonText no puede estar vacío.'))
+  } else if (node.buttonText.length > 20) {
+    issues.push(issue(`${base}.buttonText`, 'LIST_BUTTON_TEXT_TOO_LONG', 'buttonText excede 20 caracteres.'))
+  }
+  if (node.header && node.header.length > 60) {
+    issues.push(issue(`${base}.header`, 'LIST_HEADER_TOO_LONG', 'header excede 60 caracteres.'))
+  }
+  if (node.footer && node.footer.length > 60) {
+    issues.push(issue(`${base}.footer`, 'LIST_FOOTER_TOO_LONG', 'footer excede 60 caracteres.'))
+  }
+  const rows = node.rows
+  if (!Array.isArray(rows) || rows.length === 0) {
+    issues.push(issue(`${base}.rows`, 'LIST_ROWS_EMPTY', 'La lista debe tener al menos 1 opción.'))
+    return
+  }
+  if (rows.length > MAX_LIST_ROWS) {
+    issues.push(issue(`${base}.rows`, 'LIST_ROWS_TOO_MANY', `La lista tiene ${rows.length} opciones; el máximo es 10.`))
+  }
+  const seen = new Set<string>()
+  const transitions = node.transitions ?? {}
+  for (const row of rows) {
+    if (seen.has(row.id)) {
+      issues.push(issue(`${base}.rows`, 'LIST_ROW_ID_DUPLICATE', `El id de opción "${row.id}" está repetido.`))
+    }
+    seen.add(row.id)
+    if (typeof row.title !== 'string' || row.title.trim() === '') {
+      issues.push(issue(`${base}.rows`, 'LIST_ROW_TITLE_EMPTY', 'Toda opción debe tener un título no vacío.'))
+    } else if (row.title.length > 24) {
+      issues.push(issue(`${base}.rows`, 'LIST_ROW_TITLE_TOO_LONG', 'El título de la opción excede 24 caracteres.'))
+    }
+    if (row.description && row.description.length > 72) {
+      issues.push(issue(`${base}.rows`, 'LIST_ROW_DESCRIPTION_TOO_LONG', 'La descripción de la opción excede 72 caracteres.'))
+    }
+    const target = transitions[row.id]
+    if (target === undefined || target === '') {
+      issues.push(issue(`${base}.transitions.${row.id}`, 'BRANCH_NOT_TERMINATED', `La opción "${row.id}" no conduce a un cierre.`))
+    } else if (!nodeIds.has(target)) {
+      issues.push(issue(`${base}.transitions.${row.id}`, 'NODE_REF_NOT_FOUND', `La transición apunta a un nodo inexistente ("${target}").`))
+    }
+  }
+  if (node.onFreeText !== undefined && node.onFreeText !== 'reprompt') {
+    issues.push(issue(`${base}.onFreeText`, 'ON_FREE_TEXT_UNSUPPORTED', `onFreeText "${String(node.onFreeText)}" no soportado.`))
+  }
+}
+
 function detectCycles(nodes: Record<string, unknown>, entryId: string, issues: ValidationIssue[]): void {
   const WHITE = 0, GRAY = 1, BLACK = 2
   const color = new Map<string, number>()
   const dfs = (id: string): boolean => {
-    const node = nodes[id] as { type?: string; buttons?: { id: string }[]; transitions?: Record<string, string>; nextNodeId?: string; fallback?: { transition: string } | string; defaultTransition?: string } | undefined
+    const node = nodes[id] as { type?: string; buttons?: { id: string }[]; rows?: { id: string }[]; transitions?: Record<string, string>; nextNodeId?: string; fallback?: { transition: string } | string; defaultTransition?: string } | undefined
     if (!node || !isPlainObject(node)) return false
     const c = color.get(id) ?? WHITE
     if (c === GRAY) { issues.push(issue(`flow.nodes.${id}`, 'CYCLE', `Ciclo que incluye "${id}".`)); return true }
@@ -196,6 +258,11 @@ function detectCycles(nodes: Record<string, unknown>, entryId: string, issues: V
     if (node.type === 'interactive_buttons') {
       for (const btn of node.buttons ?? []) {
         const t = node.transitions?.[btn.id]
+        if (t && nodes[t] && dfs(t)) { cycle = true; break }
+      }
+    } else if (node.type === 'list_message') {
+      for (const row of node.rows ?? []) {
+        const t = node.transitions?.[row.id]
         if (t && nodes[t] && dfs(t)) { cycle = true; break }
       }
     } else if (node.type === 'text_message') {
@@ -220,6 +287,7 @@ type WarnNode = {
   assignment?: unknown
   nextNodeId?: string
   buttons?: { id: string }[]
+  rows?: { id: string }[]
   transitions?: Record<string, string>
   defaultTransition?: string
   fallback?: 'reprompt' | { transition: string }
@@ -253,6 +321,10 @@ function detectAssignmentWarnings(nodes: Record<string, unknown>, entryId: strin
       issues.push(issue(`flow.nodes.${id}`, 'BRANCH_WITHOUT_ASSIGNMENT', 'La rama termina sin una directiva de asignación.', 'warning'))
     }
     if (node.type === 'interactive_buttons') {
+      for (const t of Object.values(node.transitions ?? {})) {
+        if (t && nodes[t]) dfs(t, childHas)
+      }
+    } else if (node.type === 'list_message') {
       for (const t of Object.values(node.transitions ?? {})) {
         if (t && nodes[t]) dfs(t, childHas)
       }

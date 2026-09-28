@@ -9,6 +9,7 @@ import {
   MessageSquare,
   Sparkles,
   PenLine,
+  List,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -17,6 +18,7 @@ import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
 import {
   MAX_BUTTONS,
+  MAX_LIST_ROWS,
   addButton,
   addClosingMessage,
   addChildQuestion,
@@ -34,8 +36,26 @@ import {
   addFreeTextNextSubQuestion,
   addFreeTextNextOpen,
   addFreeTextNextFreeText,
+  addListMessageChildQuestion,
+  addListMessageClosingMessage,
+  addListMessageTextInputChild,
+  addListMessageFreeTextChild,
+  addListMessageChildList,
+  addListMessageChild,
+  addTextInputListMessageChild,
+  addTextInputDefaultListMessage,
+  addFreeTextNextListMessage,
+  addListRow,
+  removeListRow,
+  setRowTitle,
+  setRowDescription,
+  setListButtonText,
+  setListHeader,
+  setListFooter,
+  setListTransition,
   findEntryNodeId,
   newInteractiveNode,
+  newListMessageNode,
   removeButton,
   removeNode,
   setButtonTitle,
@@ -45,6 +65,7 @@ import {
   type FlowDefinition,
   type FlowNode,
   type InteractiveButtonsNode,
+  type ListMessageNode,
 } from './flowModel'
 import { validateFlowDefinition, type ValidationIssue } from './flowValidator'
 import { TextInputCard } from './TextInputCard'
@@ -90,14 +111,23 @@ export function FlowEditor({ value, onChange }: Props) {
     return (
       <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-surface-border bg-surface-card p-8 text-center">
         <MessagesSquare className="size-8 text-text-muted" />
-        <p className="text-sm text-text-muted">Aún no hay conversación. Empieza con el mensaje de bienvenida.</p>
-        <Button
-          type="button"
-          onClick={() => onChange({ entryNodeId: 'welcome', nodes: { welcome: newInteractiveNode('welcome', 'Hola {{folio}}, ¿qué te trae aquí?') } })}
-          className="gap-1.5"
-        >
-          <Plus className="size-4" /> Añadir bienvenida
-        </Button>
+        <p className="text-sm text-text-muted">Aún no hay conversación. Elige el tipo de mensaje de bienvenida.</p>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <Button
+            type="button"
+            onClick={() => onChange({ entryNodeId: 'welcome', nodes: { welcome: newInteractiveNode('welcome', 'Hola {{folio}}, ¿qué te trae aquí?') } })}
+            className="gap-1.5"
+          >
+            <MessagesSquare className="size-4" /> Bienvenida con botones (3)
+          </Button>
+          <Button
+            type="button"
+            onClick={() => onChange({ entryNodeId: 'welcome', nodes: { welcome: newListMessageNode('welcome', 'Hola {{folio}}, ¿qué te interesa?') } })}
+            className="gap-1.5"
+          >
+            <List className="size-4" /> Bienvenida con lista (10)
+          </Button>
+        </div>
       </div>
     )
   }
@@ -129,6 +159,15 @@ export function FlowEditor({ value, onChange }: Props) {
         onAddFreeTextNextSubQuestion={(parentId) => onChange(addFreeTextNextSubQuestion(value, parentId))}
         onAddFreeTextNextOpen={(parentId) => onChange(addFreeTextNextOpen(value, parentId))}
         onAddFreeTextNextFreeText={(parentId) => onChange(addFreeTextNextFreeText(value, parentId))}
+        onAddListChildQuestion={(parentId, rowId) => onChange(addListMessageChildQuestion(value, parentId, rowId))}
+        onAddListClosingMessage={(parentId, rowId) => onChange(addListMessageClosingMessage(value, parentId, rowId))}
+        onAddListTextInput={(parentId, rowId) => onChange(addListMessageTextInputChild(value, parentId, rowId))}
+        onAddListFreeText={(parentId, rowId) => onChange(addListMessageFreeTextChild(value, parentId, rowId))}
+        onAddListChildListMessage={(parentId, rowId) => onChange(addListMessageChildList(value, parentId, rowId))}
+        onAddListMessageChild={(parentId, buttonId) => onChange(addListMessageChild(value, parentId, buttonId))}
+        onAddTextInputListMessageChild={(parentId, catId) => onChange(addTextInputListMessageChild(value, parentId, catId))}
+        onAddTextInputDefaultListMessage={(parentId) => onChange(addTextInputDefaultListMessage(value, parentId))}
+        onAddFreeTextNextListMessage={(parentId) => onChange(addFreeTextNextListMessage(value, parentId))}
         issuesByNode={issuesByNode}
         hasAssignment={false}
       />
@@ -175,12 +214,21 @@ type TreeProps = {
   onAddFreeTextNextSubQuestion: (parentId: string) => void
   onAddFreeTextNextOpen: (parentId: string) => void
   onAddFreeTextNextFreeText: (parentId: string) => void
+  onAddListChildQuestion: (parentId: string, rowId: string) => void
+  onAddListClosingMessage: (parentId: string, rowId: string) => void
+  onAddListTextInput: (parentId: string, rowId: string) => void
+  onAddListFreeText: (parentId: string, rowId: string) => void
+  onAddListChildListMessage: (parentId: string, rowId: string) => void
+  onAddListMessageChild: (parentId: string, buttonId: string) => void
+  onAddTextInputListMessageChild: (parentId: string, catId: string) => void
+  onAddTextInputDefaultListMessage: (parentId: string) => void
+  onAddFreeTextNextListMessage: (parentId: string) => void
   issuesByNode: Map<string, ValidationIssue[]>
   hasAssignment: boolean
   inheritedFrom?: string
 }
 
-function FlowTree({ nodeId, pathKey, nodes, depth, collapsed, onToggle, onUpdate, onRemove, onAddChildQuestion, onAddClosingMessage, onAddTextInput, onAddFreeText, onAddTextInputClosing, onAddTextInputSubQuestion, onAddTextInputOpenForCategory, onAddTextInputFreeTextForCategory, onAddTextInputDefaultClosing, onAddTextInputDefaultSubQuestion, onAddTextInputDefaultOpen, onAddTextInputDefaultFreeText, onAddFreeTextNextClosing, onAddFreeTextNextSubQuestion, onAddFreeTextNextOpen, onAddFreeTextNextFreeText, issuesByNode, hasAssignment, inheritedFrom }: TreeProps) {
+function FlowTree({ nodeId, pathKey, nodes, depth, collapsed, onToggle, onUpdate, onRemove, onAddChildQuestion, onAddClosingMessage, onAddTextInput, onAddFreeText, onAddTextInputClosing, onAddTextInputSubQuestion, onAddTextInputOpenForCategory, onAddTextInputFreeTextForCategory, onAddTextInputDefaultClosing, onAddTextInputDefaultSubQuestion, onAddTextInputDefaultOpen, onAddTextInputDefaultFreeText, onAddFreeTextNextClosing, onAddFreeTextNextSubQuestion, onAddFreeTextNextOpen, onAddFreeTextNextFreeText, onAddListChildQuestion, onAddListClosingMessage, onAddListTextInput, onAddListFreeText, onAddListChildListMessage, onAddListMessageChild, onAddTextInputListMessageChild, onAddTextInputDefaultListMessage, onAddFreeTextNextListMessage, issuesByNode, hasAssignment, inheritedFrom }: TreeProps) {
   const node = nodes[nodeId]
   if (!node) return null
   const isCollapsed = collapsed.has(pathKey)
@@ -212,6 +260,16 @@ function FlowTree({ nodeId, pathKey, nodes, depth, collapsed, onToggle, onUpdate
           onUpdate={(patch) => onUpdate(nodeId, patch)}
           onRemove={() => onRemove(nodeId)}
         />
+      ) : node.type === 'list_message' ? (
+        <ListCard
+          node={node}
+          hasError={hasError}
+          hasWarning={hasWarning}
+          isCollapsed={isCollapsed}
+          onToggle={() => onToggle(pathKey)}
+          onUpdate={(patch) => onUpdate(nodeId, patch)}
+          onRemove={() => onRemove(nodeId)}
+        />
       ) : node.type === 'text_input' ? (
         <TextInputCard
           node={node}
@@ -230,6 +288,8 @@ function FlowTree({ nodeId, pathKey, nodes, depth, collapsed, onToggle, onUpdate
           onAddDefaultSubQuestion={() => onAddTextInputDefaultSubQuestion(nodeId)}
           onAddDefaultOpen={() => onAddTextInputDefaultOpen(nodeId)}
           onAddDefaultFreeText={() => onAddTextInputDefaultFreeText(nodeId)}
+          onAddDefaultListMessage={() => onAddTextInputDefaultListMessage(nodeId)}
+          onAddListMessage={(catId) => onAddTextInputListMessageChild(nodeId, catId)}
         />
       ) : node.type === 'free_text' ? (
         <FreeTextCard
@@ -247,6 +307,7 @@ function FlowTree({ nodeId, pathKey, nodes, depth, collapsed, onToggle, onUpdate
           onAddSubQuestion={() => onAddFreeTextNextSubQuestion(nodeId)}
           onAddOpen={() => onAddFreeTextNextOpen(nodeId)}
           onAddFreeText={() => onAddFreeTextNextFreeText(nodeId)}
+          onAddListMessage={() => onAddFreeTextNextListMessage(nodeId)}
         />
       ) : (
         <ClosingCard
@@ -294,6 +355,15 @@ function FlowTree({ nodeId, pathKey, nodes, depth, collapsed, onToggle, onUpdate
                   onAddFreeTextNextSubQuestion={onAddFreeTextNextSubQuestion}
                   onAddFreeTextNextOpen={onAddFreeTextNextOpen}
                   onAddFreeTextNextFreeText={onAddFreeTextNextFreeText}
+                  onAddListChildQuestion={onAddListChildQuestion}
+                  onAddListClosingMessage={onAddListClosingMessage}
+                  onAddListTextInput={onAddListTextInput}
+                  onAddListFreeText={onAddListFreeText}
+                  onAddListChildListMessage={onAddListChildListMessage}
+                  onAddListMessageChild={onAddListMessageChild}
+                  onAddTextInputListMessageChild={onAddTextInputListMessageChild}
+                  onAddTextInputDefaultListMessage={onAddTextInputDefaultListMessage}
+                  onAddFreeTextNextListMessage={onAddFreeTextNextListMessage}
                   issuesByNode={issuesByNode}
                   hasAssignment={childHasAssignment}
                   inheritedFrom={childInheritedFrom}
@@ -302,6 +372,9 @@ function FlowTree({ nodeId, pathKey, nodes, depth, collapsed, onToggle, onUpdate
                 <div className="flex flex-wrap items-center gap-2 pl-2">
                   <Button variant="outline" size="sm" type="button" onClick={() => onAddChildQuestion(nodeId, btn.id)} className="gap-1.5">
                     <MessagesSquare className="size-3.5" /> Sub-pregunta
+                  </Button>
+                  <Button variant="outline" size="sm" type="button" onClick={() => onAddListMessageChild(nodeId, btn.id)} className="gap-1.5">
+                    <List className="size-3.5" /> Lista
                   </Button>
                   <Button variant="outline" size="sm" type="button" onClick={() => onAddTextInput(nodeId, btn.id)} className="gap-1.5">
                     <Sparkles className="size-3.5" /> Pregunta abierta
@@ -317,6 +390,89 @@ function FlowTree({ nodeId, pathKey, nodes, depth, collapsed, onToggle, onUpdate
                     <select
                       value=""
                       onChange={(e) => { if (e.target.value) onUpdate(nodeId, setTransition(node, btn.id, e.target.value)) }}
+                      className="h-7 rounded-md border border-surface-border bg-surface-card px-1 text-xs text-text-base"
+                    >
+                      <option value="">— elegir —</option>
+                      {Object.entries(nodes).filter(([id]) => id !== nodeId).map(([id, n]) => (
+                        <option key={id} value={id}>{labelFor(n, id)}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+              )}
+            </div>
+          )
+        })}
+
+      {node.type === 'list_message' && !isCollapsed &&
+        node.rows.map((row) => {
+          const target = node.transitions[row.id]
+          return (
+            <div key={row.id} className="space-y-2 pl-2">
+              <div className="flex items-center gap-1 text-xs text-text-muted">
+                <ChevronRight className="size-3" /> si eligen “{row.title}”:
+              </div>
+              {target && nodes[target] ? (
+                <FlowTree
+                  nodeId={target}
+                  pathKey={`${pathKey}/${row.id}/${target}`}
+                  nodes={nodes}
+                  depth={depth + 1}
+                  collapsed={collapsed}
+                  onToggle={onToggle}
+                  onUpdate={onUpdate}
+                  onRemove={onRemove}
+                  onAddChildQuestion={onAddChildQuestion}
+                  onAddClosingMessage={onAddClosingMessage}
+                  onAddTextInput={onAddTextInput}
+                  onAddTextInputClosing={onAddTextInputClosing}
+                  onAddTextInputSubQuestion={onAddTextInputSubQuestion}
+                  onAddTextInputOpenForCategory={onAddTextInputOpenForCategory}
+                  onAddTextInputDefaultClosing={onAddTextInputDefaultClosing}
+                  onAddTextInputDefaultSubQuestion={onAddTextInputDefaultSubQuestion}
+                  onAddTextInputDefaultOpen={onAddTextInputDefaultOpen}
+                  onAddFreeText={onAddFreeText}
+                  onAddTextInputFreeTextForCategory={onAddTextInputFreeTextForCategory}
+                  onAddTextInputDefaultFreeText={onAddTextInputDefaultFreeText}
+                  onAddFreeTextNextClosing={onAddFreeTextNextClosing}
+                  onAddFreeTextNextSubQuestion={onAddFreeTextNextSubQuestion}
+                  onAddFreeTextNextOpen={onAddFreeTextNextOpen}
+                  onAddFreeTextNextFreeText={onAddFreeTextNextFreeText}
+                  onAddListChildQuestion={onAddListChildQuestion}
+                  onAddListClosingMessage={onAddListClosingMessage}
+                  onAddListTextInput={onAddListTextInput}
+                  onAddListFreeText={onAddListFreeText}
+                  onAddListChildListMessage={onAddListChildListMessage}
+                  onAddListMessageChild={onAddListMessageChild}
+                  onAddTextInputListMessageChild={onAddTextInputListMessageChild}
+                  onAddTextInputDefaultListMessage={onAddTextInputDefaultListMessage}
+                  onAddFreeTextNextListMessage={onAddFreeTextNextListMessage}
+                  issuesByNode={issuesByNode}
+                  hasAssignment={childHasAssignment}
+                  inheritedFrom={childInheritedFrom}
+                />
+              ) : (
+                <div className="flex flex-wrap items-center gap-2 pl-2">
+                  <Button variant="outline" size="sm" type="button" onClick={() => onAddListChildQuestion(nodeId, row.id)} className="gap-1.5">
+                    <MessagesSquare className="size-3.5" /> Sub-pregunta
+                  </Button>
+                  <Button variant="outline" size="sm" type="button" onClick={() => onAddListChildListMessage(nodeId, row.id)} className="gap-1.5">
+                    <List className="size-3.5" /> Lista
+                  </Button>
+                  <Button variant="outline" size="sm" type="button" onClick={() => onAddListTextInput(nodeId, row.id)} className="gap-1.5">
+                    <Sparkles className="size-3.5" /> Pregunta abierta
+                  </Button>
+                  <Button variant="outline" size="sm" type="button" onClick={() => onAddListFreeText(nodeId, row.id)} className="gap-1.5">
+                    <PenLine className="size-3.5" /> Captura libre
+                  </Button>
+                  <Button variant="outline" size="sm" type="button" onClick={() => onAddListClosingMessage(nodeId, row.id)} className="gap-1.5">
+                    <MessageSquare className="size-3.5" /> Mensaje de cierre
+                  </Button>
+                  <label className="flex items-center gap-1 text-xs text-text-muted">
+                    o a existente:
+                    <select
+                      value=""
+                      onChange={(e) => { if (e.target.value) onUpdate(nodeId, setListTransition(node, row.id, e.target.value)) }}
                       className="h-7 rounded-md border border-surface-border bg-surface-card px-1 text-xs text-text-base"
                     >
                       <option value="">— elegir —</option>
@@ -374,6 +530,15 @@ function FlowTree({ nodeId, pathKey, nodes, depth, collapsed, onToggle, onUpdate
               onAddFreeTextNextSubQuestion={onAddFreeTextNextSubQuestion}
               onAddFreeTextNextOpen={onAddFreeTextNextOpen}
               onAddFreeTextNextFreeText={onAddFreeTextNextFreeText}
+              onAddListChildQuestion={onAddListChildQuestion}
+              onAddListClosingMessage={onAddListClosingMessage}
+              onAddListTextInput={onAddListTextInput}
+              onAddListFreeText={onAddListFreeText}
+              onAddListChildListMessage={onAddListChildListMessage}
+              onAddListMessageChild={onAddListMessageChild}
+              onAddTextInputListMessageChild={onAddTextInputListMessageChild}
+              onAddTextInputDefaultListMessage={onAddTextInputDefaultListMessage}
+              onAddFreeTextNextListMessage={onAddFreeTextNextListMessage}
               issuesByNode={issuesByNode}
               hasAssignment={childHasAssignment}
               inheritedFrom={childInheritedFrom}
@@ -408,6 +573,15 @@ function FlowTree({ nodeId, pathKey, nodes, depth, collapsed, onToggle, onUpdate
           onAddFreeTextNextSubQuestion={onAddFreeTextNextSubQuestion}
           onAddFreeTextNextOpen={onAddFreeTextNextOpen}
           onAddFreeTextNextFreeText={onAddFreeTextNextFreeText}
+          onAddListChildQuestion={onAddListChildQuestion}
+          onAddListClosingMessage={onAddListClosingMessage}
+          onAddListTextInput={onAddListTextInput}
+          onAddListFreeText={onAddListFreeText}
+          onAddListChildListMessage={onAddListChildListMessage}
+          onAddListMessageChild={onAddListMessageChild}
+          onAddTextInputListMessageChild={onAddTextInputListMessageChild}
+          onAddTextInputDefaultListMessage={onAddTextInputDefaultListMessage}
+          onAddFreeTextNextListMessage={onAddFreeTextNextListMessage}
           issuesByNode={issuesByNode}
           hasAssignment={childHasAssignment}
           inheritedFrom={childInheritedFrom}
@@ -440,6 +614,15 @@ function FlowTree({ nodeId, pathKey, nodes, depth, collapsed, onToggle, onUpdate
           onAddFreeTextNextSubQuestion={onAddFreeTextNextSubQuestion}
           onAddFreeTextNextOpen={onAddFreeTextNextOpen}
           onAddFreeTextNextFreeText={onAddFreeTextNextFreeText}
+          onAddListChildQuestion={onAddListChildQuestion}
+          onAddListClosingMessage={onAddListClosingMessage}
+          onAddListTextInput={onAddListTextInput}
+          onAddListFreeText={onAddListFreeText}
+          onAddListChildListMessage={onAddListChildListMessage}
+          onAddListMessageChild={onAddListMessageChild}
+          onAddTextInputListMessageChild={onAddTextInputListMessageChild}
+          onAddTextInputDefaultListMessage={onAddTextInputDefaultListMessage}
+          onAddFreeTextNextListMessage={onAddFreeTextNextListMessage}
           issuesByNode={issuesByNode}
           hasAssignment={childHasAssignment}
           inheritedFrom={childInheritedFrom}
@@ -532,9 +715,120 @@ function InteractiveCard({ node, hasError, hasWarning, isCollapsed, onToggle, on
   )
 }
 
+function ListCard({ node, hasError, hasWarning, isCollapsed, onToggle, onUpdate, onRemove }: {
+  node: ListMessageNode
+  hasError: boolean
+  hasWarning: boolean
+  isCollapsed: boolean
+  onToggle: () => void
+  onUpdate: (patch: FlowNode) => void
+  onRemove: () => void
+}) {
+  return (
+    <div
+      data-testid={`card-${node.id}`}
+      className={cn(
+        'rounded-lg border bg-surface-card p-3',
+        hasError ? 'border-destructive/30 ring-1 ring-destructive/20' : hasWarning ? 'border-warning/40 ring-1 ring-warning/20' : 'border-surface-border'
+      )}
+    >
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-1">
+          <Button variant="ghost" size="sm" type="button" onClick={onToggle} className="size-7 p-0" aria-label={isCollapsed ? 'Expandir' : 'Colapsar'}>
+            {isCollapsed ? <ChevronRight className="size-4" /> : <ChevronDown className="size-4" />}
+          </Button>
+          <span className="text-xs font-medium uppercase tracking-wide text-text-muted">Lista</span>
+          {isCollapsed && <span className="text-xs text-text-muted">· {node.rows.length} opciones</span>}
+        </div>
+        <Button variant="ghost" size="sm" type="button" onClick={onRemove} className="text-text-muted hover:text-destructive" aria-label="Eliminar lista">
+          <Trash2 className="size-3.5" />
+        </Button>
+      </div>
+
+      {!isCollapsed && (
+        <div className="mt-2 space-y-2" onClick={(e) => e.stopPropagation()}>
+          <Textarea
+            value={node.body}
+            onChange={(e) => onUpdate(setNodeBody(node, e.target.value))}
+            rows={2}
+            placeholder="Escribe la pregunta que verá el lead…"
+            className="resize-none"
+          />
+          <Input
+            value={node.buttonText}
+            onChange={(e) => onUpdate(setListButtonText(node, e.target.value))}
+            maxLength={20}
+            placeholder="Ver opciones"
+            className="h-8"
+          />
+          <Input
+            value={node.header ?? ''}
+            onChange={(e) => onUpdate(setListHeader(node, e.target.value))}
+            maxLength={60}
+            placeholder="Título (opcional)"
+            className="h-8"
+          />
+          <Input
+            value={node.footer ?? ''}
+            onChange={(e) => onUpdate(setListFooter(node, e.target.value))}
+            maxLength={60}
+            placeholder="Pie (opcional)"
+            className="h-8"
+          />
+          <div className="space-y-1.5">
+            {node.rows.map((row) => (
+              <div key={row.id} className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <Input
+                    value={row.title}
+                    onChange={(e) => onUpdate(setRowTitle(node, row.id, e.target.value))}
+                    maxLength={24}
+                    placeholder="Título"
+                    className="h-8 flex-1"
+                  />
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    type="button"
+                    aria-label="Eliminar opción"
+                    onClick={() => onUpdate(removeListRow(node, row.id))}
+                    className="text-text-muted hover:text-destructive"
+                  >
+                    <Trash2 className="size-3.5" />
+                  </Button>
+                </div>
+                <Input
+                  value={row.description ?? ''}
+                  onChange={(e) => onUpdate(setRowDescription(node, row.id, e.target.value))}
+                  maxLength={72}
+                  placeholder="Descripción (opcional)"
+                  className="h-8"
+                />
+              </div>
+            ))}
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              type="button"
+              disabled={node.rows.length >= MAX_LIST_ROWS}
+              onClick={() => onUpdate(addListRow(node, { title: `Opción ${node.rows.length + 1}` }))}
+              className="gap-1.5"
+            >
+              <Plus className="size-3.5" /> Agregar opción
+            </Button>
+            <span className="text-xs text-text-muted">{node.rows.length}/10</span>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function labelFor(n: FlowNode, id: string): string {
   const body = 'body' in n ? n.body : ''
-  const prefix = n.type === 'text_message' ? 'Cierre' : n.type === 'text_input' ? 'Abierta' : 'Pregunta'
+  const prefix = n.type === 'text_message' ? 'Cierre' : n.type === 'text_input' ? 'Abierta' : n.type === 'list_message' ? 'Lista' : n.type === 'free_text' ? 'Captura' : 'Pregunta'
   return `${prefix}: ${body?.slice(0, 30) || id}`
 }
 

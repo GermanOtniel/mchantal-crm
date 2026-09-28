@@ -40,7 +40,19 @@ export type FreeTextNode = {
   assignment?: AssignmentDirective
 }
 
-export type FlowNode = InteractiveButtonsNode | TextMessageNode | TextInputNode | FreeTextNode
+export type ListMessageNode = {
+  id: string
+  type: 'list_message'
+  body: string
+  buttonText: string
+  header?: string
+  footer?: string
+  rows: { id: string; title: string; description?: string }[]
+  transitions: Record<string, string>
+  onFreeText?: 'reprompt'
+}
+
+export type FlowNode = InteractiveButtonsNode | ListMessageNode | TextMessageNode | TextInputNode | FreeTextNode
 
 export type FlowDefinition = { nodes: Record<string, FlowNode>; entryNodeId?: string }
 
@@ -48,6 +60,9 @@ export type { AssignmentDirective } from '@/lib/matcher/types'
 
 /** Máximo de botones por pregunta (límite de WhatsApp). */
 export const MAX_BUTTONS = 3
+
+/** Máximo de opciones (rows) en un list_message (límite de WhatsApp). */
+export const MAX_LIST_ROWS = 10
 
 /** Genera un id único respecto a las claves existentes (base + sufijo numérico si colisiona). */
 export function generateId(existing: Record<string, unknown>, base: string): string {
@@ -88,6 +103,18 @@ export function newTextInputNode(id: string, body = ''): TextInputNode {
 
 export function newFreeTextNode(id: string, body = ''): FreeTextNode {
   return { id, type: 'free_text', body, storeAs: 'respuesta' }
+}
+
+export function newListMessageNode(id: string, body = ''): ListMessageNode {
+  return {
+    id,
+    type: 'list_message',
+    body,
+    buttonText: 'Ver opciones',
+    rows: [{ id: 'r1', title: 'Opción 1' }],
+    transitions: { r1: '' },
+    onFreeText: 'reprompt',
+  }
 }
 
 export function setFreeTextBody<T extends FreeTextNode>(node: T, body: string): T {
@@ -159,19 +186,82 @@ export function setTransition(
   return { ...node, transitions: { ...node.transitions, [buttonId]: targetNodeId } }
 }
 
+// ── Helpers para list_message rows ──
+
+/** Añade una row (respeta MAX_LIST_ROWS). Mantiene transitions sincronizadas. */
+export function addListRow(
+  node: ListMessageNode,
+  opts: { title: string; id?: string }
+): ListMessageNode {
+  if (node.rows.length >= MAX_LIST_ROWS) return node
+  const used = new Set(node.rows.map((r) => r.id))
+  let rowId = opts.id ?? `r${node.rows.length + 1}`
+  let n = node.rows.length + 1
+  while (used.has(rowId)) rowId = `r${n++}`
+  return {
+    ...node,
+    rows: [...node.rows, { id: rowId, title: opts.title }],
+    transitions: { ...node.transitions, [rowId]: '' },
+  }
+}
+
+export function removeListRow(node: ListMessageNode, rowId: string): ListMessageNode {
+  const transitions = { ...node.transitions }
+  delete transitions[rowId]
+  return {
+    ...node,
+    rows: node.rows.filter((r) => r.id !== rowId),
+    transitions,
+  }
+}
+
+export function setRowTitle(node: ListMessageNode, rowId: string, title: string): ListMessageNode {
+  return {
+    ...node,
+    rows: node.rows.map((r) => (r.id === rowId ? { ...r, title } : r)),
+  }
+}
+
+export function setRowDescription(node: ListMessageNode, rowId: string, description: string): ListMessageNode {
+  return {
+    ...node,
+    rows: node.rows.map((r) => (r.id === rowId ? { ...r, description } : r)),
+  }
+}
+
+export function setListButtonText(node: ListMessageNode, text: string): ListMessageNode {
+  return { ...node, buttonText: text }
+}
+
+export function setListHeader(node: ListMessageNode, header: string | undefined): ListMessageNode {
+  return { ...node, header: header || undefined }
+}
+
+export function setListFooter(node: ListMessageNode, footer: string | undefined): ListMessageNode {
+  return { ...node, footer: footer || undefined }
+}
+
+export function setListTransition(
+  node: ListMessageNode,
+  rowId: string,
+  targetNodeId: string
+): ListMessageNode {
+  return { ...node, transitions: { ...node.transitions, [rowId]: targetNodeId } }
+}
+
 export function setNodeBody<T extends FlowNode>(node: T, body: string): T {
   return { ...node, body } as T
 }
 
-/** Nodo de entrada: entryNodeId (válido) → 'welcome' (si es interactive) → primer interactive. */
+/** Nodo de entrada: entryNodeId (válido) → 'welcome' (si es interactive/list) → primer interactive/list. */
 export function findEntryNodeId(def: FlowDefinition): string | null {
   const nodes = def.nodes ?? {}
-  if (def.entryNodeId && nodes[def.entryNodeId]?.type === 'interactive_buttons') {
+  if (def.entryNodeId && (nodes[def.entryNodeId]?.type === 'interactive_buttons' || nodes[def.entryNodeId]?.type === 'list_message')) {
     return def.entryNodeId
   }
   const welcome = nodes['welcome']
-  if (welcome && welcome.type === 'interactive_buttons') return 'welcome'
-  const node = Object.values(nodes).find((n) => n.type === 'interactive_buttons')
+  if (welcome && (welcome.type === 'interactive_buttons' || welcome.type === 'list_message')) return 'welcome'
+  const node = Object.values(nodes).find((n) => n.type === 'interactive_buttons' || n.type === 'list_message')
   return node?.id ?? null
 }
 
@@ -215,6 +305,12 @@ export function removeNode(def: FlowDefinition, id: string): FlowDefinition {
   delete next[id]
   for (const [key, node] of Object.entries(next)) {
     if (node.type === 'interactive_buttons') {
+      const transitions: Record<string, string> = {}
+      for (const [k, v] of Object.entries(node.transitions)) {
+        transitions[k] = v === id ? '' : v
+      }
+      next[key] = { ...node, transitions }
+    } else if (node.type === 'list_message') {
       const transitions: Record<string, string> = {}
       for (const [k, v] of Object.entries(node.transitions)) {
         transitions[k] = v === id ? '' : v
@@ -458,4 +554,93 @@ export function addFreeTextNextOpen(def: FlowDefinition, parentId: string): Flow
 export function addFreeTextNextFreeText(def: FlowDefinition, parentId: string): FlowDefinition {
   const id = generateId(def.nodes, 'capture')
   return linkFreeTextNext(def, parentId, newFreeTextNode(id, '¿Qué más quieres contarnos?'))
+}
+
+// ── Hijos de un list_message (vía row transition) ──
+
+function linkListRow(def: FlowDefinition, parentId: string, rowId: string, child: FlowNode): FlowDefinition {
+  const id = child.id
+  const parent = def.nodes[parentId]
+  const next: Record<string, FlowNode> = { ...def.nodes, [id]: child }
+  if (parent && parent.type === 'list_message') {
+    next[parentId] = setListTransition(parent, rowId, id)
+  }
+  return { nodes: next }
+}
+
+/** Crea una sub-pregunta (interactive_buttons) y la vincula a la row del list_message. */
+export function addListMessageChildQuestion(def: FlowDefinition, parentId: string, rowId: string): FlowDefinition {
+  const id = generateId(def.nodes, 'q')
+  return linkListRow(def, parentId, rowId, newInteractiveNode(id, 'Nueva pregunta'))
+}
+
+/** Crea un mensaje de cierre (text_message) y lo vincula a la row del list_message. */
+export function addListMessageClosingMessage(def: FlowDefinition, parentId: string, rowId: string): FlowDefinition {
+  const id = generateId(def.nodes, 'closing')
+  return linkListRow(def, parentId, rowId, newTextNode(id, '¡Gracias! Te contactaremos.'))
+}
+
+/** Crea una pregunta abierta (text_input) y la vincula a la row del list_message. */
+export function addListMessageTextInputChild(def: FlowDefinition, parentId: string, rowId: string): FlowDefinition {
+  const id = generateId(def.nodes, 'ask')
+  return linkListRow(def, parentId, rowId, newTextInputNode(id, '¿Qué necesitas?'))
+}
+
+/** Crea una captura libre (free_text) y la vincula a la row del list_message. */
+export function addListMessageFreeTextChild(def: FlowDefinition, parentId: string, rowId: string): FlowDefinition {
+  const id = generateId(def.nodes, 'capture')
+  return linkListRow(def, parentId, rowId, newFreeTextNode(id, '¿Qué más quieres contarnos?'))
+}
+
+/** Crea una lista (list_message) y la vincula a la row de otro list_message. */
+export function addListMessageChildList(def: FlowDefinition, parentId: string, rowId: string): FlowDefinition {
+  const id = generateId(def.nodes, 'list')
+  return linkListRow(def, parentId, rowId, newListMessageNode(id, '¿Qué más te interesa?'))
+}
+
+// ── Crear list_message como hijo de otros nodos ──
+
+/** Crea un list_message y lo vincula al botón de un interactive_buttons. */
+export function addListMessageChild(def: FlowDefinition, parentId: string, buttonId: string): FlowDefinition {
+  const nodes = def.nodes
+  const id = generateId(nodes, 'list')
+  const child = newListMessageNode(id, '¿Qué te interesa?')
+  const parent = nodes[parentId]
+  const next: Record<string, FlowNode> = { ...nodes, [id]: child }
+  if (parent && parent.type === 'interactive_buttons') {
+    next[parentId] = setTransition(parent, buttonId, id)
+  }
+  return { nodes: next }
+}
+
+/** Crea un list_message y lo vincula a una categoría de un text_input. */
+export function addTextInputListMessageChild(def: FlowDefinition, parentId: string, catId: string): FlowDefinition {
+  const nodes = def.nodes
+  const id = generateId(nodes, 'list')
+  const child = newListMessageNode(id, '¿Qué te interesa?')
+  const parent = nodes[parentId]
+  const next: Record<string, FlowNode> = { ...nodes, [id]: child }
+  if (parent && parent.type === 'text_input') {
+    next[parentId] = setTextInputTransition(parent, catId, id)
+  }
+  return { nodes: next }
+}
+
+/** Crea un list_message y lo vincula al defaultTransition de un text_input. */
+export function addTextInputDefaultListMessage(def: FlowDefinition, parentId: string): FlowDefinition {
+  const nodes = def.nodes
+  const id = generateId(nodes, 'list')
+  const child = newListMessageNode(id, '¿Qué te interesa?')
+  const parent = nodes[parentId]
+  const next: Record<string, FlowNode> = { ...nodes, [id]: child }
+  if (parent && parent.type === 'text_input') {
+    next[parentId] = setTextInputDefaultTransition(parent, id)
+  }
+  return { nodes: next }
+}
+
+/** Crea un list_message y lo vincula al nextNodeId de un free_text. */
+export function addFreeTextNextListMessage(def: FlowDefinition, parentId: string): FlowDefinition {
+  const id = generateId(def.nodes, 'list')
+  return linkFreeTextNext(def, parentId, newListMessageNode(id, '¿Qué te interesa?'))
 }

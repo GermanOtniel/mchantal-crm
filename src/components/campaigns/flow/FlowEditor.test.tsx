@@ -3,7 +3,7 @@ import { render, screen, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { FlowEditor } from './FlowEditor'
-import { newInteractiveNode, newTextInputNode, type FlowDefinition, type InteractiveButtonsNode } from './flowModel'
+import { newInteractiveNode, newTextInputNode, newListMessageNode, type FlowDefinition, type InteractiveButtonsNode, type ListMessageNode } from './flowModel'
 
 vi.mock('@/lib/api/matcher-dictionaries', () => ({
   fetchDictionaries: vi.fn(async () => [
@@ -61,14 +61,24 @@ describe('FlowEditor', () => {
     expect(screen.getByText(/no conduce a un cierre/)).toBeInTheDocument()
   })
 
-  it('empty state: "Añadir bienvenida" crea el nodo welcome', () => {
+  it('empty state: bienvenida con botones crea nodo interactive_buttons', () => {
     let next: FlowDefinition | undefined
     render(<FlowEditor value={{ nodes: {} } as unknown as FlowDefinition} onChange={(n) => (next = n)} />)
-    fireEvent.click(screen.getByRole('button', { name: /Añadir bienvenida/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Bienvenida con botones/ }))
     const nodes = (next as FlowDefinition).nodes
     expect(nodes.welcome).toBeDefined()
     expect((nodes.welcome as InteractiveButtonsNode).type).toBe('interactive_buttons')
     expect((next as FlowDefinition).entryNodeId).toBe('welcome')
+  })
+
+  it('empty state: bienvenida con lista crea nodo list_message', () => {
+    let next: FlowDefinition | undefined
+    render(<FlowEditor value={{ nodes: {} } as unknown as FlowDefinition} onChange={(n) => (next = n)} />)
+    fireEvent.click(screen.getByRole('button', { name: /Bienvenida con lista/ }))
+    const nodes = (next as unknown as FlowDefinition).nodes
+    expect(nodes.welcome).toBeDefined()
+    expect((nodes.welcome as ListMessageNode).type).toBe('list_message')
+    expect((next as unknown as FlowDefinition).entryNodeId).toBe('welcome')
   })
 })
 describe('FlowEditor — text_input', () => {
@@ -240,5 +250,241 @@ describe('FlowEditor — asignación en cierre y captura libre', () => {
     const card = screen.getByTestId('card-closing')
     expect(card.className).toMatch(/border-warning/)
     expect(card.className).not.toMatch(/border-destructive/)
+  })
+})
+
+describe('FlowEditor — list_message', () => {
+  function renderWithProviders(value: FlowDefinition, onChange: (n: FlowDefinition) => void = () => {}) {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    return render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <FlowEditor value={value} onChange={onChange} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+  }
+
+  function listFlow(): FlowDefinition {
+    return {
+      entryNodeId: 'list',
+      nodes: {
+        list: {
+          ...newListMessageNode('list', '¿Qué te interesa?'),
+        },
+      },
+    } as unknown as FlowDefinition
+  }
+
+  it('muestra ListCard con badge "Lista"', () => {
+    const { container } = renderWithProviders(listFlow())
+    const card = screen.getByTestId('card-list')
+    expect(within(card).getByText('Lista')).toBeInTheDocument()
+  })
+
+  it('muestra el body en un textarea', () => {
+    renderWithProviders(listFlow())
+    expect(screen.getByDisplayValue('¿Qué te interesa?')).toBeInTheDocument()
+  })
+
+  it('muestra buttonText en un input', () => {
+    renderWithProviders(listFlow())
+    expect(screen.getByDisplayValue('Ver opciones')).toBeInTheDocument()
+  })
+
+  it('escribir en el body actualiza el nodo', () => {
+    let next: FlowDefinition | undefined
+    renderWithProviders(listFlow(), (n) => (next = n))
+    const bodyTextarea = screen.getByDisplayValue('¿Qué te interesa?')
+    fireEvent.change(bodyTextarea, { target: { value: '¿Qué quieres comprar?' } })
+    const list = (next as FlowDefinition).nodes.list as { body: string }
+    expect(list.body).toBe('¿Qué quieres comprar?')
+  })
+
+  it('escribir en buttonText actualiza el nodo', () => {
+    let next: FlowDefinition | undefined
+    renderWithProviders(listFlow(), (n) => (next = n))
+    const btnInput = screen.getByDisplayValue('Ver opciones')
+    fireEvent.change(btnInput, { target: { value: 'Elegir' } })
+    const list = (next as FlowDefinition).nodes.list as { buttonText: string }
+    expect(list.buttonText).toBe('Elegir')
+  })
+
+  it('escribir en header actualiza el nodo', () => {
+    let next: FlowDefinition | undefined
+    renderWithProviders(listFlow(), (n) => (next = n))
+    const headerInput = screen.getByPlaceholderText('Título (opcional)')
+    fireEvent.change(headerInput, { target: { value: 'Catálogo' } })
+    const list = (next as FlowDefinition).nodes.list as { header?: string }
+    expect(list.header).toBe('Catálogo')
+  })
+
+  it('escribir en footer actualiza el nodo', () => {
+    let next: FlowDefinition | undefined
+    renderWithProviders(listFlow(), (n) => (next = n))
+    const footerInput = screen.getByPlaceholderText('Pie (opcional)')
+    fireEvent.change(footerInput, { target: { value: 'Gracias' } })
+    const list = (next as FlowDefinition).nodes.list as { footer?: string }
+    expect(list.footer).toBe('Gracias')
+  })
+
+  it('muestra rows con input de título y descripción', () => {
+    renderWithProviders(listFlow())
+    expect(screen.getByDisplayValue('Opción 1')).toBeInTheDocument()
+  })
+
+  it('escribir el título de una row actualiza el nodo', () => {
+    let next: FlowDefinition | undefined
+    renderWithProviders(listFlow(), (n) => (next = n))
+    const titleInput = screen.getByDisplayValue('Opción 1')
+    fireEvent.change(titleInput, { target: { value: 'Maquillaje' } })
+    const list = (next as FlowDefinition).nodes.list as { rows: { id: string; title: string }[] }
+    expect(list.rows[0].title).toBe('Maquillaje')
+  })
+
+  it('botón "Agregar opción" agrega una row', () => {
+    let next: FlowDefinition | undefined
+    renderWithProviders(listFlow(), (n) => (next = n))
+    fireEvent.click(screen.getByRole('button', { name: /Agregar opción/ }))
+    const list = (next as FlowDefinition).nodes.list as { rows: { id: string }[] }
+    expect(list.rows).toHaveLength(2)
+  })
+
+  it('botón "Agregar opción" se deshabilita cuando hay 10 rows', () => {
+    const flow = listFlow()
+    const list = flow.nodes.list as { rows: { id: string; title: string }[] }
+    while (list.rows.length < 10) {
+      list.rows.push({ id: `r${list.rows.length + 1}`, title: `Opción ${list.rows.length + 1}` })
+    }
+    renderWithProviders(flow)
+    expect(screen.getByRole('button', { name: /Agregar opción/ })).toBeDisabled()
+  })
+
+  it('muestra contador N/10', () => {
+    renderWithProviders(listFlow())
+    expect(screen.getByText('1/10')).toBeInTheDocument()
+  })
+
+  it('eliminar row funciona con callback', () => {
+    let next: FlowDefinition | undefined
+    const flow = listFlow()
+    const list = flow.nodes.list as { rows: { id: string; title: string }[] }
+    list.rows.push({ id: 'r2', title: 'Skincare' })
+    renderWithProviders(flow, (n) => (next = n))
+    const deleteButtons = screen.getAllByLabelText('Eliminar opción')
+    fireEvent.click(deleteButtons[0])
+    const result = (next as FlowDefinition).nodes.list as { rows: { id: string }[] }
+    expect(result.rows).toHaveLength(1)
+    expect(result.rows[0].id).toBe('r2')
+  })
+
+  it('data-testid card-{node.id} presente', () => {
+    renderWithProviders(listFlow())
+    expect(screen.getByTestId('card-list')).toBeInTheDocument()
+  })
+
+  it('row sin transition muestra botones de opciones de hijo', () => {
+    renderWithProviders(listFlow())
+    // The row r1 has empty transition → shows child option buttons
+    expect(screen.getByRole('button', { name: /Sub-pregunta/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Pregunta abierta' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Captura libre' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Mensaje de cierre/ })).toBeInTheDocument()
+  })
+
+  it('click en "Sub-pregunta" desde row crea interactive_buttons hijo', () => {
+    let next: FlowDefinition | undefined
+    renderWithProviders(listFlow(), (n) => (next = n))
+    fireEvent.click(screen.getByRole('button', { name: /Sub-pregunta/ }))
+    const list = (next as FlowDefinition).nodes.list as { transitions: Record<string, string> }
+    const targetId = list.transitions.r1
+    expect(targetId).not.toBe('')
+    expect((next as FlowDefinition).nodes[targetId].type).toBe('interactive_buttons')
+  })
+
+  it('click en "Mensaje de cierre" desde row crea text_message hijo', () => {
+    let next: FlowDefinition | undefined
+    renderWithProviders(listFlow(), (n) => (next = n))
+    fireEvent.click(screen.getByRole('button', { name: /Mensaje de cierre/ }))
+    const list = (next as FlowDefinition).nodes.list as { transitions: Record<string, string> }
+    const target = (next as FlowDefinition).nodes[list.transitions.r1]
+    expect(target.type).toBe('text_message')
+  })
+
+  it('click en "Pregunta abierta" desde row crea text_input hijo', () => {
+    let next: FlowDefinition | undefined
+    renderWithProviders(listFlow(), (n) => (next = n))
+    fireEvent.click(screen.getByRole('button', { name: 'Pregunta abierta' }))
+    const list = (next as FlowDefinition).nodes.list as { transitions: Record<string, string> }
+    expect((next as FlowDefinition).nodes[list.transitions.r1].type).toBe('text_input')
+  })
+
+  it('click en "Captura libre" desde row crea free_text hijo', () => {
+    let next: FlowDefinition | undefined
+    renderWithProviders(listFlow(), (n) => (next = n))
+    fireEvent.click(screen.getByRole('button', { name: 'Captura libre' }))
+    const list = (next as FlowDefinition).nodes.list as { transitions: Record<string, string> }
+    expect((next as FlowDefinition).nodes[list.transitions.r1].type).toBe('free_text')
+  })
+
+  it('click en "Lista" desde row crea list_message hijo', () => {
+    let next: FlowDefinition | undefined
+    renderWithProviders(listFlow(), (n) => (next = n))
+    // "Lista" button in the child options
+    const listaButton = screen.getByRole('button', { name: /^Lista$/ })
+    fireEvent.click(listaButton)
+    const list = (next as FlowDefinition).nodes.list as { transitions: Record<string, string> }
+    expect((next as FlowDefinition).nodes[list.transitions.r1].type).toBe('list_message')
+  })
+
+  it('row con transition válida renderiza el sub-árbol recursivamente', () => {
+    const flow = {
+      entryNodeId: 'list',
+      nodes: {
+        list: {
+          ...newListMessageNode('list', '¿Qué?'),
+          transitions: { r1: 'child' },
+        },
+        child: newInteractiveNode('child', 'Sub-pregunta'),
+      },
+    } as unknown as FlowDefinition
+    renderWithProviders(flow)
+    expect(screen.getByTestId('card-child')).toBeInTheDocument()
+  })
+})
+
+describe('FlowEditor — "Lista" button en opciones de hijo de otros nodos', () => {
+  function renderWithProviders(value: FlowDefinition, onChange: (n: FlowDefinition) => void = () => {}) {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    return render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <FlowEditor value={value} onChange={onChange} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+  }
+
+  it('interactive_buttons sin transition muestra botón "Lista"', () => {
+    renderWithProviders({
+      nodes: {
+        welcome: { id: 'welcome', type: 'interactive_buttons', body: '¿?', buttons: [{ id: 'b1', title: 'Ir' }], transitions: { b1: '' }, onFreeText: 'reprompt' as const },
+      },
+    } as unknown as FlowDefinition)
+    expect(screen.getByRole('button', { name: /^Lista$/ })).toBeInTheDocument()
+  })
+
+  it('click en "Lista" desde interactive_buttons crea list_message hijo', () => {
+    let next: FlowDefinition | undefined
+    renderWithProviders({
+      nodes: {
+        welcome: { id: 'welcome', type: 'interactive_buttons', body: '¿?', buttons: [{ id: 'b1', title: 'Ir' }], transitions: { b1: '' }, onFreeText: 'reprompt' as const },
+      },
+    } as unknown as FlowDefinition, (n) => (next = n))
+    fireEvent.click(screen.getByRole('button', { name: /^Lista$/ }))
+    const parent = (next as FlowDefinition).nodes.welcome as { transitions: Record<string, string> }
+    const targetId = parent.transitions.b1
+    expect(targetId).not.toBe('')
+    expect((next as FlowDefinition).nodes[targetId].type).toBe('list_message')
   })
 })
