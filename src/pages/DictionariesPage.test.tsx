@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { DictionariesPage } from './DictionariesPage'
 import * as dictApi from '@/lib/api/matcher-dictionaries'
+import { useAuthStore } from '@/store/authStore'
 
 vi.mock('@/lib/api/matcher-dictionaries', () => ({
   fetchDictionaries: vi.fn(),
@@ -30,10 +31,18 @@ function renderPage() {
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(dictApi.fetchDictionaries).mockResolvedValue(mockDicts)
+  useAuthStore.setState({ user: null })
 })
+
+function setManagePerm() {
+  useAuthStore.setState({
+    user: { id: 'u1', name: 'Admin', email: 'a@b.com', roles: [], permissions: ['matcher_dictionaries.manage'] },
+  })
+}
 
 describe('DictionariesPage', () => {
   it('muestra los diccionarios con su tipo (Sistema/Propio) y conteo de categorías', async () => {
+    setManagePerm()
     renderPage()
     await waitFor(() => expect(screen.getByText('Estados de México')).toBeInTheDocument())
     expect(screen.getByText('Sistema')).toBeInTheDocument()
@@ -44,12 +53,14 @@ describe('DictionariesPage', () => {
   })
 
   it('muestra estado vacío cuando no hay diccionarios', async () => {
+    setManagePerm()
     vi.mocked(dictApi.fetchDictionaries).mockResolvedValue([])
     renderPage()
     await waitFor(() => expect(screen.getByText('Aún no hay diccionarios. Crea el primero.')).toBeInTheDocument())
   })
 
   it('clona al hacer click en clonar', async () => {
+    setManagePerm()
     vi.mocked(dictApi.cloneDictionary).mockResolvedValue({ id: 'd3', slug: 'mi-dic-copia', name: 'Mi diccionario (copia)', categories: mockDicts[1].categories, isSystem: false })
     renderPage()
     await waitFor(() => expect(screen.getByText('Estados de México')).toBeInTheDocument())
@@ -59,8 +70,31 @@ describe('DictionariesPage', () => {
   })
 
   it('sólo los diccionarios propios muestran botón de eliminar', async () => {
+    setManagePerm()
     renderPage()
     await waitFor(() => expect(screen.getByText('Estados de México')).toBeInTheDocument())
     expect(screen.getAllByLabelText('Eliminar')).toHaveLength(1) // solo el propio d2
+  })
+})
+
+describe('DictionariesPage — modo solo lectura (matcher_dictionaries.read)', () => {
+  it('oculta el botón "Nuevo diccionario" sin matcher_dictionaries.manage', async () => {
+    useAuthStore.setState({
+      user: { id: 'u1', name: 'Admin', email: 'a@b.com', roles: [], permissions: ['matcher_dictionaries.read'] },
+    })
+    renderPage()
+    await waitFor(() => expect(screen.getByText('Estados de México')).toBeInTheDocument())
+    expect(screen.queryByText('Nuevo diccionario')).not.toBeInTheDocument()
+  })
+
+  it('oculta los botones de editar, clonar y eliminar sin matcher_dictionaries.manage', async () => {
+    useAuthStore.setState({
+      user: { id: 'u1', name: 'Admin', email: 'a@b.com', roles: [], permissions: ['matcher_dictionaries.read'] },
+    })
+    renderPage()
+    await waitFor(() => expect(screen.getByText('Estados de México')).toBeInTheDocument())
+    expect(screen.queryByLabelText('Editar')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Clonar')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Eliminar')).not.toBeInTheDocument()
   })
 })

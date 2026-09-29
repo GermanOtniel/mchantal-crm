@@ -25,7 +25,7 @@ export function Sidebar() {
   const canAnalytics = usePermission(PERMISSIONS.ANALYTICS_READ)
   const canCampaigns = usePermission(PERMISSIONS.CAMPAIGNS_MANAGE)
   const canLeads = usePermission(PERMISSIONS.LEADS_READ)
-  const canDictionaries = usePermission(PERMISSIONS.MATCHER_DICTIONARIES_MANAGE)
+  const canDictionaries = usePermission([PERMISSIONS.MATCHER_DICTIONARIES_READ, PERMISSIONS.MATCHER_DICTIONARIES_MANAGE])
   const canExecutives = usePermission(PERMISSIONS.USERS_MANAGE)
   const canRoles = usePermission(PERMISSIONS.ROLES_MANAGE)
   const canUsers = usePermission(PERMISSIONS.USERS_MANAGE)
