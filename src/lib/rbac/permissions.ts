@@ -5,6 +5,7 @@ export const PERMISSIONS = {
   USERS_MANAGE: 'users.manage',
   CAMPAIGNS_MANAGE: 'campaigns.manage',
   MATCHER_DICTIONARIES_MANAGE: 'matcher_dictionaries.manage',
+  MATCHER_DICTIONARIES_READ: 'matcher_dictionaries.read',
   LEADS_READ: 'leads.read',
   LEADS_READ_ALL: 'leads.read.all',
   LEADS_FILTER_CAMPAIGN: 'leads.filter.campaign',

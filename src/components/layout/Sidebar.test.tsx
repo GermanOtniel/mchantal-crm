@@ -43,4 +43,22 @@ describe('Sidebar — entrada Dashboard', () => {
     renderSidebar()
     expect(screen.queryByText('Dashboard')).not.toBeInTheDocument()
   })
+
+  it('muestra "Diccionarios" con matcher_dictionaries.read (sin manage)', () => {
+    setUser(['matcher_dictionaries.read'])
+    renderSidebar()
+    expect(screen.getByText('Diccionarios')).toBeInTheDocument()
+  })
+
+  it('muestra "Diccionarios" con matcher_dictionaries.manage', () => {
+    setUser(['matcher_dictionaries.manage'])
+    renderSidebar()
+    expect(screen.getByText('Diccionarios')).toBeInTheDocument()
+  })
+
+  it('oculta "Diccionarios" sin ningún permiso de diccionarios', () => {
+    setUser(['leads.read'])
+    renderSidebar()
+    expect(screen.queryByText('Diccionarios')).not.toBeInTheDocument()
+  })
 })

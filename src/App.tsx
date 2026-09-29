@@ -144,7 +144,7 @@ export default function App() {
         <Route
           path="dictionaries"
           element={
-            <RequirePermission permission={PERMISSIONS.MATCHER_DICTIONARIES_MANAGE}>
+            <RequirePermission permission={[PERMISSIONS.MATCHER_DICTIONARIES_READ, PERMISSIONS.MATCHER_DICTIONARIES_MANAGE]}>
               <DictionariesPage />
             </RequirePermission>
           }
