@@ -114,3 +114,12 @@ export async function revokeRefreshToken(refreshToken: string): Promise<void> {
     // best-effort: no bloquear logout si el refresh ya expiró/no es válido
   }
 }
+
+export interface ChangePasswordPayload {
+  currentPassword: string
+  newPassword: string
+}
+
+export async function changePassword(payload: ChangePasswordPayload): Promise<void> {
+  await api.post('/v1/auth/change-password', payload)
+}
