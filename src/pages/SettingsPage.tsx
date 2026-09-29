@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNotificationsStore } from '@/store/notificationsStore'
 import { Switch } from '@/components/ui/switch'
+import { ChangePasswordForm } from '@/components/settings/ChangePasswordForm'
 
 export function SettingsPage() {
   const { prefs, setEnabled, setSound, loadPrefs } = useNotificationsStore()
@@ -106,6 +107,16 @@ export function SettingsPage() {
             {statusMessage}
           </p>
         )}
+      </div>
+
+      <div className="rounded-lg border border-surface-border bg-surface-card p-6 space-y-4">
+        <div>
+          <h2 className="text-sm font-semibold text-text-base">Seguridad</h2>
+          <p className="text-xs text-text-muted mt-1">
+            Cambia tu contraseña de acceso al CRM.
+          </p>
+        </div>
+        <ChangePasswordForm />
       </div>
     </div>
   )
