@@ -1,8 +1,7 @@
-import { useEffect } from 'react'
 import { useParams } from 'react-router-dom'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
-import { fetchLead, fetchLeadTimeline, clearNeedsReply } from '@/lib/api/leads'
+import { fetchLead, fetchLeadTimeline } from '@/lib/api/leads'
 import { LeadAttendHeader } from '@/components/leads/LeadAttendHeader'
 import { LeadChat } from '@/components/leads/LeadChat'
 import { LeadQASummary } from '@/components/leads/LeadQASummary'
@@ -10,7 +9,6 @@ import { LeadTimeline } from '@/components/leads/LeadTimeline'
 
 export function LeadAttendPage() {
   const { id } = useParams<{ id: string }>()
-  const queryClient = useQueryClient()
 
   const leadQuery = useQuery({
     queryKey: ['lead', id],
@@ -23,17 +21,6 @@ export function LeadAttendPage() {
     queryFn: () => fetchLeadTimeline(id!),
     enabled: Boolean(id),
   })
-
-  // Auto-clear needsReply when attending the lead
-  useEffect(() => {
-    if (leadQuery.data?.needsReply && id) {
-      void clearNeedsReply(id).then(() => {
-        void queryClient.invalidateQueries({ queryKey: ['lead', id] })
-        void queryClient.invalidateQueries({ queryKey: ['leads'] })
-        void queryClient.invalidateQueries({ queryKey: ['unread-count'] })
-      })
-    }
-  }, [leadQuery.data?.needsReply, id, queryClient])
 
   if (leadQuery.isLoading) {
     return (
