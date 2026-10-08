@@ -52,31 +52,31 @@ describe('UsersPage', () => {
 
   it('lista usuarios con nombre y email', async () => {
     renderPage()
-    await waitFor(() => expect(screen.getByText('Ana López')).toBeInTheDocument())
-    expect(screen.getByText('a@b.com')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getAllByText('Ana López').at(0)).toBeInTheDocument())
+    expect(screen.getAllByText('a@b.com').at(0)).toBeInTheDocument()
   })
 
   it('muestra badges de roles asignados', async () => {
     renderPage()
-    await waitFor(() => expect(screen.getByText('Ana López')).toBeInTheDocument())
-    expect(screen.getByText('General Admin')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getAllByText('Ana López').at(0)).toBeInTheDocument())
+    expect(screen.getAllByText('General Admin').at(0)).toBeInTheDocument()
   })
 
   it('muestra "Sin rol" cuando el usuario no tiene roles', async () => {
     renderPage()
-    await waitFor(() => expect(screen.getByText('Carlos Pérez')).toBeInTheDocument())
-    expect(screen.getByText('Sin rol')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getAllByText('Carlos Pérez').at(0)).toBeInTheDocument())
+    expect(screen.getAllByText('Sin rol').at(0)).toBeInTheDocument()
   })
 
   it('al gestionar roles y guardar llama setUserRoles', async () => {
     const user = userEvent.setup()
     renderPage()
-    await waitFor(() => expect(screen.getByText('Carlos Pérez')).toBeInTheDocument())
-    await user.click(screen.getByLabelText('Gestionar roles de Carlos Pérez'))
+    await waitFor(() => expect(screen.getAllByText('Carlos Pérez').at(0)).toBeInTheDocument())
+    await user.click(screen.getAllByLabelText('Gestionar roles de Carlos Pérez').at(0))
     expect(await screen.findByText(/Roles de Carlos Pérez/i)).toBeInTheDocument()
     // selecciona "Soporte"
-    await user.click(screen.getByText('Soporte'))
-    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+    await user.click(screen.getAllByText('Soporte').at(0))
+    await user.click(screen.getAllByRole('button', { name: 'Guardar' }).at(0))
     await waitFor(() => expect(rbacApi.setUserRoles).toHaveBeenCalledWith('u2', ['r2']))
   })
 })

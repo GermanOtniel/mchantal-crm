@@ -211,9 +211,9 @@ export function CampaignFormPage() {
     <div className="mx-auto max-w-3xl space-y-6">
       <div className="flex items-center gap-3">
         <Button variant="ghost" size="sm" type="button" onClick={() => navigate('/campaigns')} className="gap-1.5">
-          <ArrowLeft className="size-4" /> Volver
+          <ArrowLeft className="size-4" /> <span className="hidden sm:inline">Volver</span>
         </Button>
-        <h1 className="text-2xl font-semibold text-text-base">{isEdit ? 'Editar campaña' : isBase ? 'Nueva campaña base' : 'Nueva campaña'}</h1>
+        <h1 className="text-xl sm:text-2xl font-semibold text-text-base">{isEdit ? 'Editar campaña' : isBase ? 'Nueva campaña base' : 'Nueva campaña'}</h1>
       </div>
 
       {isBase && (

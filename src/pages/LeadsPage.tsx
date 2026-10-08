@@ -261,21 +261,21 @@ export function LeadsPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold text-text-base">Leads</h1>
+        <h1 className="text-xl sm:text-2xl font-semibold text-text-base">Leads</h1>
       </div>
 
       <NotificationBanner />
 
-      <div className="flex flex-wrap items-end gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
         {canCampaign && (
-          <div className="flex flex-col gap-1 text-sm">
+          <div className="flex flex-col gap-1 text-sm sm:w-auto">
             <label htmlFor="filter-campaign" className="text-text-muted">Campaña</label>
             <select
               id="filter-campaign"
               aria-label="Campaña"
               value={params.campaignId ?? ''}
               onChange={(e) => update('campaignId', e.target.value || undefined)}
-              className="border border-surface-border rounded px-2 py-1 bg-surface-card text-text-base"
+              className="border border-surface-border rounded px-2 py-1 bg-surface-card text-text-base w-full sm:w-auto"
             >
               <option value="">Todas</option>
               {options?.campaigns.map((c) => (
@@ -285,14 +285,14 @@ export function LeadsPage() {
           </div>
         )}
         {canStatus && (
-          <div className="flex flex-col gap-1 text-sm">
+          <div className="flex flex-col gap-1 text-sm sm:w-auto">
             <label htmlFor="filter-status" className="text-text-muted">Estatus</label>
             <select
               id="filter-status"
               aria-label="Estatus"
               value={params.status ?? ''}
               onChange={(e) => update('status', e.target.value || undefined)}
-              className="border border-surface-border rounded px-2 py-1 bg-surface-card text-text-base"
+              className="border border-surface-border rounded px-2 py-1 bg-surface-card text-text-base w-full sm:w-auto"
             >
               <option value="">Todos</option>
               {Object.entries(STATUS_LABELS).map(([k, v]) => (
@@ -302,14 +302,14 @@ export function LeadsPage() {
           </div>
         )}
         {canAssignment && (
-          <div className="flex flex-col gap-1 text-sm">
+          <div className="flex flex-col gap-1 text-sm sm:w-auto">
             <label htmlFor="filter-assignment" className="text-text-muted">Asignación</label>
             <select
               id="filter-assignment"
               aria-label="Asignación"
               value={params.assignment ?? ''}
               onChange={(e) => update('assignment', e.target.value || undefined)}
-              className="border border-surface-border rounded px-2 py-1 bg-surface-card text-text-base"
+              className="border border-surface-border rounded px-2 py-1 bg-surface-card text-text-base w-full sm:w-auto"
             >
               <option value="">Todos</option>
               <option value="unassigned">Sin asignar</option>
@@ -319,7 +319,7 @@ export function LeadsPage() {
             </select>
           </div>
         )}
-        <div className="flex flex-col gap-1 text-sm">
+        <div className="flex flex-col gap-1 text-sm sm:w-auto sm:flex-1 sm:max-w-xs">
           <label htmlFor="filter-q" className="text-text-muted">Buscar</label>
           <input
             id="filter-q"
@@ -327,7 +327,7 @@ export function LeadsPage() {
             placeholder={`Folio o ID (mín. ${Q_MIN_CHARS} caracteres)`}
             value={qInput}
             onChange={(e) => setQInput(e.target.value)}
-            className="border border-surface-border rounded px-2 py-1 bg-surface-card text-text-base"
+            className="border border-surface-border rounded px-2 py-1 bg-surface-card text-text-base w-full sm:w-auto"
           />
         </div>
         {canAttend && (
@@ -359,6 +359,37 @@ export function LeadsPage() {
         </div>
       ) : (
         <>
+          {/* ── Mobile: cards ── */}
+          <div className="flex flex-col gap-3 lg:hidden">
+            {items.map((l) => (
+              <Link
+                key={l.id}
+                to={canAttend ? `/leads/${l.id}/attend` : undefined}
+                className="block rounded-lg border border-surface-border bg-surface-card p-4 space-y-2 active:bg-muted/50 transition-colors"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <code className="text-sm font-medium text-text-base">{l.folio ?? '—'}</code>
+                  <Badge variant="outline">{STATUS_LABELS[l.status] ?? l.status}</Badge>
+                </div>
+                <p className="text-sm text-text-muted truncate">{l.contactName ?? l.contactWaId}</p>
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <AssignmentBadge mode={l.assignmentMode} name={l.assignedExecutiveName} />
+                  {l.needsReply ? (
+                    <Badge className="bg-warning/10 text-warning">Requiere respuesta</Badge>
+                  ) : (
+                    <Badge className="bg-success/10 text-success">Respondido</Badge>
+                  )}
+                </div>
+                <div className="flex items-center justify-between gap-2 pt-1 border-t border-surface-border/60 text-xs text-text-muted">
+                  <span className="truncate">{l.campaignName}</span>
+                  <span className="shrink-0">{relativeTime(l.lastMessageReceivedAt)}</span>
+                </div>
+              </Link>
+            ))}
+          </div>
+
+          {/* ── Desktop: table ── */}
+          <div className="hidden lg:block">
           <Table>
             <TableHeader>
               <TableRow>
@@ -413,8 +444,9 @@ export function LeadsPage() {
               ))}
             </TableBody>
           </Table>
+          </div>
 
-          <div className="flex items-center justify-between text-sm text-text-muted">
+          <div className="flex flex-col items-center justify-between gap-2 text-sm text-text-muted sm:flex-row">
             <span>{total} leads</span>
             <div className="flex items-center gap-2">
               <button

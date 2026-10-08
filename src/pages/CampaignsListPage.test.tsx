@@ -51,16 +51,16 @@ describe('CampaignsListPage — columna Plataformas', () => {
   it('muestra el conteo de plataformas y el primer badge', async () => {
     vi.mocked(campaignsApi.fetchCampaigns).mockResolvedValue([mkCampaign()])
     renderPage()
-    await waitFor(() => expect(screen.getByText('Plataformas')).toBeInTheDocument())
-    expect(screen.getByText('2')).toBeInTheDocument()
-    expect(screen.getByText('Facebook')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getAllByText('Plataformas').at(0)).toBeInTheDocument())
+    expect(screen.getAllByText('2').at(0)).toBeInTheDocument()
+    expect(screen.getAllByText('Facebook').at(0)).toBeInTheDocument()
   })
 
   it('campaña sin orígenes muestra 0', async () => {
     vi.mocked(campaignsApi.fetchCampaigns).mockResolvedValue([mkCampaign({ origins: [] })])
     renderPage()
-    await waitFor(() => expect(screen.getByText('Plataformas')).toBeInTheDocument())
-    expect(screen.getByText('0')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getAllByText('Plataformas').at(0)).toBeInTheDocument())
+    expect(screen.getAllByText('0').at(0)).toBeInTheDocument()
   })
 })
 
@@ -68,7 +68,7 @@ describe('CampaignsListPage — campaña base', () => {
   it('muestra banner de aviso cuando no hay campaña base', async () => {
     vi.mocked(campaignsApi.fetchCampaigns).mockResolvedValue([mkCampaign({ kind: 'normal' })])
     renderPage()
-    expect(await screen.findByText(/No hay campaña base configurada/i)).toBeInTheDocument()
+    expect(await screen.findAllByText(/No hay campaña base configurada/i).then(els => els[0])).toBeInTheDocument()
   })
 
   it('no muestra banner cuando existe una campaña base', async () => {
@@ -77,7 +77,7 @@ describe('CampaignsListPage — campaña base', () => {
       mkCampaign({ id: 'c1', kind: 'normal' }),
     ])
     renderPage()
-    await waitFor(() => expect(screen.getByText('Demo')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getAllByText('Demo').at(0)).toBeInTheDocument())
     expect(screen.queryByText(/No hay campaña base configurada/i)).not.toBeInTheDocument()
   })
 
@@ -86,15 +86,15 @@ describe('CampaignsListPage — campaña base', () => {
       mkCampaign({ id: 'b1', kind: 'base', name: 'Orphans fallback', entryMessage: '', origins: [] }),
     ])
     renderPage()
-    expect(await screen.findByText('Orphans fallback')).toBeInTheDocument()
-    expect(screen.getByText('Base')).toBeInTheDocument()
+    expect(await screen.findAllByText('Orphans fallback').then(els => els[0])).toBeInTheDocument()
+    expect(screen.getAllByText('Base').at(0)).toBeInTheDocument()
   })
 
   it('botón Nueva campaña lleva a ?kind=base cuando no hay base', async () => {
     vi.mocked(campaignsApi.fetchCampaigns).mockResolvedValue([mkCampaign({ kind: 'normal' })])
     renderPage()
-    await screen.findByText('Demo')
-    const btn = screen.getByRole('button', { name: /Nueva campaña/i })
+    await screen.findAllByText('Demo').then(els => els[0])
+    const btn = screen.getAllByRole('button', { name: /Nueva campaña/i }).at(0)
     btn.click()
     expect(mockNavigate).toHaveBeenCalledWith('/campaigns/new?kind=base')
   })
@@ -104,8 +104,8 @@ describe('CampaignsListPage — campaña base', () => {
       mkCampaign({ id: 'b1', kind: 'base', name: 'Orphans fallback', entryMessage: '', origins: [] }),
     ])
     renderPage()
-    await screen.findByText('Orphans fallback')
-    const btn = screen.getByRole('button', { name: /Nueva campaña/i })
+    await screen.findAllByText('Orphans fallback').then(els => els[0])
+    const btn = screen.getAllByRole('button', { name: /Nueva campaña/i }).at(0)
     btn.click()
     expect(mockNavigate).toHaveBeenCalledWith('/campaigns/new')
   })

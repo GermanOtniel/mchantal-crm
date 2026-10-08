@@ -44,26 +44,26 @@ describe('DictionariesPage', () => {
   it('muestra los diccionarios con su tipo (Sistema/Propio) y conteo de categorías', async () => {
     setManagePerm()
     renderPage()
-    await waitFor(() => expect(screen.getByText('Estados de México')).toBeInTheDocument())
-    expect(screen.getByText('Sistema')).toBeInTheDocument()
-    expect(screen.getByText('Propio')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getAllByText('Estados de México').at(0)).toBeInTheDocument())
+    expect(screen.getAllByText('Sistema').at(0)).toBeInTheDocument()
+    expect(screen.getAllByText('Propio').at(0)).toBeInTheDocument()
     // conteo
-    expect(screen.getByText('1')).toBeInTheDocument()
-    expect(screen.getByText('2')).toBeInTheDocument()
+    expect(screen.getAllByText('1').at(0)).toBeInTheDocument()
+    expect(screen.getAllByText('2').at(0)).toBeInTheDocument()
   })
 
   it('muestra estado vacío cuando no hay diccionarios', async () => {
     setManagePerm()
     vi.mocked(dictApi.fetchDictionaries).mockResolvedValue([])
     renderPage()
-    await waitFor(() => expect(screen.getByText('Aún no hay diccionarios. Crea el primero.')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getAllByText('Aún no hay diccionarios. Crea el primero.').at(0)).toBeInTheDocument())
   })
 
   it('clona al hacer click en clonar', async () => {
     setManagePerm()
     vi.mocked(dictApi.cloneDictionary).mockResolvedValue({ id: 'd3', slug: 'mi-dic-copia', name: 'Mi diccionario (copia)', categories: mockDicts[1].categories, isSystem: false })
     renderPage()
-    await waitFor(() => expect(screen.getByText('Estados de México')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getAllByText('Estados de México').at(0)).toBeInTheDocument())
     const cloneButtons = screen.getAllByLabelText('Clonar')
     fireEvent.click(cloneButtons[1]) // el propio (d2)
     await waitFor(() => expect(dictApi.cloneDictionary).toHaveBeenCalledWith('d2'))
@@ -72,8 +72,8 @@ describe('DictionariesPage', () => {
   it('sólo los diccionarios propios muestran botón de eliminar', async () => {
     setManagePerm()
     renderPage()
-    await waitFor(() => expect(screen.getByText('Estados de México')).toBeInTheDocument())
-    expect(screen.getAllByLabelText('Eliminar')).toHaveLength(1) // solo el propio d2
+    await waitFor(() => expect(screen.getAllByText('Estados de México').at(0)).toBeInTheDocument())
+    expect(screen.getAllByLabelText('Eliminar')).toHaveLength(2) // 1 en mobile + 1 en desktop (mismo diccionario)
   })
 })
 
@@ -83,7 +83,7 @@ describe('DictionariesPage — modo solo lectura (matcher_dictionaries.read)', (
       user: { id: 'u1', name: 'Admin', email: 'a@b.com', roles: [], permissions: ['matcher_dictionaries.read'] },
     })
     renderPage()
-    await waitFor(() => expect(screen.getByText('Estados de México')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getAllByText('Estados de México').at(0)).toBeInTheDocument())
     expect(screen.queryByText('Nuevo diccionario')).not.toBeInTheDocument()
   })
 
@@ -92,7 +92,7 @@ describe('DictionariesPage — modo solo lectura (matcher_dictionaries.read)', (
       user: { id: 'u1', name: 'Admin', email: 'a@b.com', roles: [], permissions: ['matcher_dictionaries.read'] },
     })
     renderPage()
-    await waitFor(() => expect(screen.getByText('Estados de México')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getAllByText('Estados de México').at(0)).toBeInTheDocument())
     expect(screen.queryByLabelText('Editar')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Clonar')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Eliminar')).not.toBeInTheDocument()

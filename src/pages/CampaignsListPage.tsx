@@ -24,7 +24,7 @@ export function CampaignsListPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold text-text-base">Campañas</h1>
+        <h1 className="text-xl sm:text-2xl font-semibold text-text-base">Campañas</h1>
         <Button
           type="button"
           onClick={() => navigate(hasBase ? '/campaigns/new' : '/campaigns/new?kind=base')}
@@ -61,7 +61,37 @@ export function CampaignsListPage() {
           <p className="text-sm text-text-muted">Aún no hay campañas. Crea la primera.</p>
         </div>
       ) : (
-        <Table>
+        <>
+          {/* ── Mobile: cards ── */}
+          <div className="flex flex-col gap-3 lg:hidden">
+            {campaigns.map((c) => (
+              <button
+                key={c.id}
+                onClick={() => navigate(`/campaigns/${c.id}/edit`)}
+                className="block w-full rounded-lg border border-surface-border bg-surface-card p-4 space-y-1.5 text-left active:bg-muted/50 transition-colors"
+              >
+                <div className="flex items-center gap-2">
+                  <span className="font-medium text-text-base truncate">{c.name}</span>
+                  {c.kind === 'base' && (
+                    <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                      Base
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-text-muted">
+                  <code>/go/{c.slug}</code>
+                </p>
+                <div className="flex items-center justify-between gap-2 pt-1 border-t border-surface-border/60 text-xs text-text-muted">
+                  <span>{c.origins.length} plataforma(s)</span>
+                  <span>{new Date(c.createdAt).toLocaleDateString()}</span>
+                </div>
+              </button>
+            ))}
+          </div>
+
+          {/* ── Desktop: table ── */}
+          <div className="hidden lg:block">
+            <Table>
           <TableHeader>
             <TableRow>
               <TableHead>Nombre</TableHead>
@@ -101,6 +131,8 @@ export function CampaignsListPage() {
             ))}
           </TableBody>
         </Table>
+          </div>
+        </>
       )}
     </div>
   )

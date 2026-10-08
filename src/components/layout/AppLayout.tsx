@@ -47,23 +47,24 @@ export function AppLayout() {
 
   if (!bootstrapped) {
     return (
-      <div className="flex h-screen items-center justify-center bg-surface-bg">
+      <div className="flex h-[100dvh] items-center justify-center bg-surface-bg">
         <Loader2 className="size-5 animate-spin text-text-muted" />
       </div>
     )
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-surface-bg">
+    <div className="flex h-[100dvh] overflow-hidden bg-surface-bg">
       <Sidebar />
 
       <main
         className={cn(
           'flex-1 overflow-y-auto transition-all duration-300',
-          sidebarCollapsed ? 'ml-[68px]' : 'ml-[240px]',
+          'pt-14 lg:pt-0',
+          sidebarCollapsed ? 'lg:ml-[68px]' : 'lg:ml-[240px]',
         )}
       >
-        <div className="min-h-full p-6 pb-2">
+        <div className="min-h-full p-4 pb-2 sm:p-6">
           <Outlet />
         </div>
       </main>

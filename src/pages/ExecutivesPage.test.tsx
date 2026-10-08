@@ -43,37 +43,37 @@ beforeEach(() => {
 describe('ExecutivesPage', () => {
   it('lista todos los usuarios con su estado (Ejecutivo/Inactivo) y resumen de cobertura', async () => {
     renderPage()
-    await waitFor(() => expect(screen.getByText('Pepe Pérez')).toBeInTheDocument())
-    expect(screen.getByText('Ejecutivo')).toBeInTheDocument()
-    expect(screen.getByText('Inactivo')).toBeInTheDocument()
-    expect(screen.getByText('states: 1')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getAllByText('Pepe Pérez').at(0)).toBeInTheDocument())
+    expect(screen.getAllByText('Ejecutivo').at(0)).toBeInTheDocument()
+    expect(screen.getAllByText('Inactivo').at(0)).toBeInTheDocument()
+    expect(screen.getAllByText('states: 1').at(0)).toBeInTheDocument()
   })
 
   it('toggle activar/desactivar llama a updateExecutive con isActive invertido', async () => {
     renderPage()
-    await waitFor(() => expect(screen.getByText('Pepe Pérez')).toBeInTheDocument())
-    const desactivarBtn = screen.getByText('Desactivar')
+    await waitFor(() => expect(screen.getAllByText('Pepe Pérez').at(0)).toBeInTheDocument())
+    const desactivarBtn = screen.getAllByText('Desactivar').at(0)
     fireEvent.click(desactivarBtn)
     await waitFor(() => expect(execApi.updateExecutive).toHaveBeenCalledWith('u1', { isActive: false }))
   })
 
   it('abre el editor de cobertura al hacer click en Cobertura', async () => {
     renderPage()
-    await waitFor(() => expect(screen.getByText('Pepe Pérez')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getAllByText('Pepe Pérez').at(0)).toBeInTheDocument())
     fireEvent.click(screen.getAllByRole('button', { name: 'Cobertura' })[0])
-    expect(screen.getByText(/Cobertura de Pepe/)).toBeInTheDocument()
+    expect(screen.getAllByText(/Cobertura de Pepe/).at(0)).toBeInTheDocument()
     // el diccionario estados-de-mexico está seleccionado por defecto
-    expect(screen.getByText('Jalisco')).toBeInTheDocument()
+    expect(screen.getAllByText('Jalisco').at(0)).toBeInTheDocument()
   })
 
   it('selecciona categorías del diccionario y guarda la cobertura', async () => {
     renderPage()
-    await waitFor(() => expect(screen.getByText('Pepe Pérez')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getAllByText('Pepe Pérez').at(0)).toBeInTheDocument())
     fireEvent.click(screen.getAllByRole('button', { name: 'Cobertura' })[0])
     // el atributo states ya existe (cobertura previa); clic en una categoría la alterna
-    const nuevo = screen.getByText('Nuevo León')
+    const nuevo = screen.getAllByText('Nuevo León').at(0)
     fireEvent.click(nuevo)
-    fireEvent.click(screen.getByText('Guardar cobertura'))
+    fireEvent.click(screen.getAllByText('Guardar cobertura').at(0))
     await waitFor(() =>
       expect(execApi.updateExecutive).toHaveBeenCalledWith('u1', expect.objectContaining({ coverage: expect.objectContaining({ states: expect.arrayContaining(['nuevo_leon']) }) }))
     )

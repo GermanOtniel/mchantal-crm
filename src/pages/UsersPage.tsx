@@ -25,7 +25,7 @@ export function UsersPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-semibold text-text-base">Usuarios</h1>
+        <h1 className="text-xl sm:text-2xl font-semibold text-text-base">Usuarios</h1>
         <p className="text-sm text-text-muted">Asigna roles a los usuarios del sistema.</p>
       </div>
 
@@ -36,8 +36,35 @@ export function UsersPage() {
           Aún no hay usuarios.
         </div>
       ) : (
-        <div className="overflow-hidden rounded-lg border border-surface-border bg-surface-card">
-          <Table>
+        <>
+          {/* ── Mobile: cards ── */}
+          <div className="flex flex-col gap-3 lg:hidden">
+            {users.map((user) => (
+              <div key={user.id} className="rounded-lg border border-surface-border bg-surface-card p-4 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-medium text-text-base truncate">{user.fullName}</span>
+                  <Button variant="ghost" size="sm" onClick={() => setManaging(user)} aria-label={`Gestionar roles de ${user.fullName}`}>
+                    <UserCog className="size-4" />
+                  </Button>
+                </div>
+                <p className="text-xs text-text-muted truncate">{user.email}</p>
+                <div className="flex flex-wrap gap-1 pt-1 border-t border-surface-border/60">
+                  {user.roles.length === 0 ? (
+                    <Badge variant="outline" className="text-text-muted">Sin rol</Badge>
+                  ) : (
+                    user.roles.map((r) => (
+                      <Badge key={r.id} variant="secondary">{r.name}</Badge>
+                    ))
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* ── Desktop: table ── */}
+          <div className="hidden lg:block">
+            <div className="overflow-hidden rounded-lg border border-surface-border bg-surface-card">
+            <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Usuario</TableHead>
@@ -76,7 +103,9 @@ export function UsersPage() {
               ))}
             </TableBody>
           </Table>
-        </div>
+            </div>
+          </div>
+        </>
       )}
 
       <UserRolesDialog
