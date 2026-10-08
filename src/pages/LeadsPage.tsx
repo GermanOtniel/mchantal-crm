@@ -362,9 +362,10 @@ export function LeadsPage() {
           {/* ── Mobile: cards ── */}
           <div className="flex flex-col gap-3 lg:hidden">
             {items.map((l) => (
+              canAttend ? (
               <Link
                 key={l.id}
-                to={canAttend ? `/leads/${l.id}/attend` : undefined}
+                to={`/leads/${l.id}/attend`}
                 className="block rounded-lg border border-surface-border bg-surface-card p-4 space-y-2 active:bg-muted/50 transition-colors"
               >
                 <div className="flex items-center justify-between gap-2">
@@ -385,6 +386,30 @@ export function LeadsPage() {
                   <span className="shrink-0">{relativeTime(l.lastMessageReceivedAt)}</span>
                 </div>
               </Link>
+              ) : (
+              <div
+                key={l.id}
+                className="block rounded-lg border border-surface-border bg-surface-card p-4 space-y-2"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <code className="text-sm font-medium text-text-base">{l.folio ?? '—'}</code>
+                  <Badge variant="outline">{STATUS_LABELS[l.status] ?? l.status}</Badge>
+                </div>
+                <p className="text-sm text-text-muted truncate">{l.contactName ?? l.contactWaId}</p>
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <AssignmentBadge mode={l.assignmentMode} name={l.assignedExecutiveName} />
+                  {l.needsReply ? (
+                    <Badge className="bg-warning/10 text-warning">Requiere respuesta</Badge>
+                  ) : (
+                    <Badge className="bg-success/10 text-success">Respondido</Badge>
+                  )}
+                </div>
+                <div className="flex items-center justify-between gap-2 pt-1 border-t border-surface-border/60 text-xs text-text-muted">
+                  <span className="truncate">{l.campaignName}</span>
+                  <span className="shrink-0">{relativeTime(l.lastMessageReceivedAt)}</span>
+                </div>
+              </div>
+              )
             ))}
           </div>
 
