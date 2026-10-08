@@ -145,7 +145,7 @@ export function DictionaryEditorPage() {
         <Button variant="ghost" size="icon-sm" type="button" onClick={() => navigate('/dictionaries')} aria-label="Volver">
           <ArrowLeft className="size-4" />
         </Button>
-        <h1 className="text-2xl font-semibold text-text-base flex-1">
+        <h1 className="text-xl sm:text-2xl font-semibold text-text-base flex-1">
           {isEdit ? name || 'Diccionario' : 'Nuevo diccionario'}
         </h1>
         {isSystem && <Badge className="bg-brand-secondary text-brand-secondary-text">Sistema</Badge>}

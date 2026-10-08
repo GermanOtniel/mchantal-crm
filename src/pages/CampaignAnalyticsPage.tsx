@@ -25,9 +25,9 @@ export function CampaignAnalyticsPage() {
           onClick={() => navigate('/analytics')}
           className="gap-1.5"
         >
-          <ArrowLeft className="size-4" /> Volver al dashboard
+          <ArrowLeft className="size-4" /> <span className="hidden sm:inline">Volver al dashboard</span>
         </Button>
-        <h1 className="text-2xl font-semibold text-text-base">Analytics de campaña</h1>
+        <h1 className="text-xl sm:text-2xl font-semibold text-text-base">Analytics de campaña</h1>
       </div>
       <CampaignAnalyticsPanel campaignId={id} />
     </div>

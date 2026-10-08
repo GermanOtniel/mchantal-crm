@@ -1,9 +1,10 @@
-import { BarChart3, ChevronLeft, ChevronRight, LogOut, Megaphone, BookOpen, Users, Inbox, ShieldCheck, UserCog, Settings } from 'lucide-react'
+import { useEffect } from 'react'
+import { BarChart3, ChevronLeft, ChevronRight, LogOut, Megaphone, BookOpen, Users, Inbox, ShieldCheck, UserCog, Settings, Menu } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useUIStore } from '@/store/uiStore'
 import { useAuthStore } from '@/store/authStore'
 import { queryClient } from '@/lib/queryClient'
-import { useNavigate, NavLink, Link } from 'react-router-dom'
+import { useNavigate, NavLink, Link, useLocation } from 'react-router-dom'
 import { usePermission } from '@/hooks/usePermission'
 import { PERMISSIONS } from '@/lib/rbac/permissions'
 import { useUnreadCount } from '@/hooks/useUnreadCount'
@@ -18,9 +19,10 @@ const itemClass = (isActive: boolean) =>
   )
 
 export function Sidebar() {
-  const { sidebarCollapsed, toggleSidebar } = useUIStore()
+  const { sidebarCollapsed, toggleSidebar, mobileSidebarOpen, setMobileSidebarOpen } = useUIStore()
   const { user, clearSession } = useAuthStore()
   const navigate = useNavigate()
+  const location = useLocation()
 
   const canAnalytics = usePermission(PERMISSIONS.ANALYTICS_READ)
   const canCampaigns = usePermission(PERMISSIONS.CAMPAIGNS_MANAGE)
@@ -33,6 +35,21 @@ export function Sidebar() {
   const showSettings = canRoles || canUsers
   const { data: unreadCount } = useUnreadCount()
 
+  // Close mobile drawer on route change
+  useEffect(() => {
+    setMobileSidebarOpen(false)
+  }, [location.pathname, setMobileSidebarOpen])
+
+  // Lock body scroll when mobile drawer is open
+  useEffect(() => {
+    if (mobileSidebarOpen) {
+      document.body.style.overflow = 'hidden'
+    } else {
+      document.body.style.overflow = ''
+    }
+    return () => { document.body.style.overflow = '' }
+  }, [mobileSidebarOpen])
+
   function handleLogout() {
     const refresh = localStorage.getItem('mc_refresh')
     if (refresh) {
@@ -44,32 +61,8 @@ export function Sidebar() {
     navigate('/login')
   }
 
-  return (
-    <aside
-      className={cn(
-        'fixed left-0 top-0 h-screen z-30 flex flex-col transition-all duration-300',
-        'bg-[#281c2e] text-white',
-        sidebarCollapsed ? 'w-[68px]' : 'w-[240px]',
-      )}
-    >
-      {/* Header */}
-      <div className="flex items-center h-16 px-4 border-b border-white/10">
-        {!sidebarCollapsed && (
-          <div className="flex-1 overflow-hidden">
-            <p className="text-[10px] tracking-[0.2em] text-white/40 uppercase">CRM</p>
-            <p className="text-sm font-medium text-white truncate">Madame Chantal</p>
-          </div>
-        )}
-        {canAttendLeads && <NotificationBell />}
-        <button
-          onClick={toggleSidebar}
-          className="ml-auto p-1.5 rounded-md hover:bg-white/10 transition-colors text-white/60 hover:text-white"
-          aria-label={sidebarCollapsed ? 'Expandir menú' : 'Colapsar menú'}
-        >
-          {sidebarCollapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
-        </button>
-      </div>
-
+  const navContent = (
+    <>
       <nav className="flex-1 overflow-y-auto py-4 px-2 space-y-1">
         {canAnalytics && (
           <NavLink to="/analytics" className={({ isActive }) => itemClass(isActive)}>
@@ -171,6 +164,83 @@ export function Sidebar() {
           {!sidebarCollapsed && <span>Cerrar sesión</span>}
         </button>
       </div>
-    </aside>
+    </>
+  )
+
+  return (
+    <>
+      {/* ── Mobile top bar ── */}
+      <header className="fixed left-0 right-0 top-0 z-40 flex h-14 items-center gap-3 border-b border-surface-border bg-surface-card px-4 lg:hidden lg:h-16">
+        <button
+          onClick={() => setMobileSidebarOpen(true)}
+          className="rounded-md p-1.5 text-text-muted hover:bg-muted hover:text-text-base transition-colors"
+          aria-label="Abrir menú"
+        >
+          <Menu size={20} />
+        </button>
+        <p className="text-sm font-medium text-text-base">Madame Chantal</p>
+        {canAttendLeads && (
+          <div className="ml-auto">
+            <NotificationBell variant="light" />
+          </div>
+        )}
+      </header>
+
+      {/* ── Mobile drawer overlay ── */}
+      {mobileSidebarOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 lg:hidden"
+          onClick={() => setMobileSidebarOpen(false)}
+          aria-hidden
+        />
+      )}
+
+      {/* ── Mobile drawer (slides from left) ── */}
+      <aside
+        className={cn(
+          'fixed left-0 top-0 z-50 flex flex-col transition-transform duration-300',
+          'bg-[#281c2e] text-white w-[240px]',
+          'h-[100dvh] lg:hidden',
+          mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full',
+        )}
+      >
+        {/* Header */}
+        <div className="flex items-center h-16 px-4 border-b border-white/10">
+          <div className="flex-1 overflow-hidden">
+            <p className="text-[10px] tracking-[0.2em] text-white/40 uppercase">CRM</p>
+            <p className="text-sm font-medium text-white truncate">Madame Chantal</p>
+          </div>
+        </div>
+        {navContent}
+      </aside>
+
+      {/* ── Desktop sidebar (fixed, collapsible) ── */}
+      <aside
+        className={cn(
+          'fixed left-0 top-0 z-30 hidden flex-col transition-all duration-300 lg:flex',
+          'bg-[#281c2e] text-white h-[100dvh]',
+          sidebarCollapsed ? 'w-[68px]' : 'w-[240px]',
+        )}
+      >
+        {/* Header */}
+        <div className="flex items-center h-16 px-4 border-b border-white/10">
+          {!sidebarCollapsed && (
+            <div className="flex-1 overflow-hidden">
+              <p className="text-[10px] tracking-[0.2em] text-white/40 uppercase">CRM</p>
+              <p className="text-sm font-medium text-white truncate">Madame Chantal</p>
+            </div>
+          )}
+          {canAttendLeads && <NotificationBell />}
+          <button
+            onClick={toggleSidebar}
+            className="ml-auto p-1.5 rounded-md hover:bg-white/10 transition-colors text-white/60 hover:text-white"
+            aria-label={sidebarCollapsed ? 'Expandir menú' : 'Colapsar menú'}
+          >
+            {sidebarCollapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
+          </button>
+        </div>
+        {navContent}
+      </aside>
+    </>
   )
 }

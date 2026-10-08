@@ -35,7 +35,7 @@ describe('Sidebar — entrada Dashboard', () => {
   it('muestra "Dashboard" cuando el usuario tiene analytics.read', () => {
     setUser(['analytics.read'])
     renderSidebar()
-    expect(screen.getByText('Dashboard')).toBeInTheDocument()
+    expect(screen.getAllByText('Dashboard').length).toBeGreaterThan(0)
   })
 
   it('oculta "Dashboard" sin analytics.read', () => {
@@ -47,13 +47,13 @@ describe('Sidebar — entrada Dashboard', () => {
   it('muestra "Diccionarios" con matcher_dictionaries.read (sin manage)', () => {
     setUser(['matcher_dictionaries.read'])
     renderSidebar()
-    expect(screen.getByText('Diccionarios')).toBeInTheDocument()
+    expect(screen.getAllByText('Diccionarios').length).toBeGreaterThan(0)
   })
 
   it('muestra "Diccionarios" con matcher_dictionaries.manage', () => {
     setUser(['matcher_dictionaries.manage'])
     renderSidebar()
-    expect(screen.getByText('Diccionarios')).toBeInTheDocument()
+    expect(screen.getAllByText('Diccionarios').length).toBeGreaterThan(0)
   })
 
   it('oculta "Diccionarios" sin ningún permiso de diccionarios', () => {

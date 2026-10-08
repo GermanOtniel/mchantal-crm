@@ -56,7 +56,7 @@ export function ExecutivesPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold text-text-base">Ejecutivos</h1>
+        <h1 className="text-xl sm:text-2xl font-semibold text-text-base">Ejecutivos</h1>
       </div>
 
       {isLoading ? (
@@ -69,7 +69,36 @@ export function ExecutivesPage() {
           <p className="text-sm text-text-muted">No hay usuarios registrados todavía.</p>
         </div>
       ) : (
-        <Table>
+        <>
+          {/* ── Mobile: cards ── */}
+          <div className="flex flex-col gap-3 lg:hidden">
+            {executives.map((e) => (
+              <div key={e.id} className="rounded-lg border border-surface-border bg-surface-card p-4 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-medium text-text-base truncate">{e.fullName}</span>
+                  {e.isActive ? (
+                    <Badge className="shrink-0 bg-success/10 text-success">Ejecutivo</Badge>
+                  ) : (
+                    <Badge variant="outline" className="shrink-0 border-surface-border text-text-muted">Inactivo</Badge>
+                  )}
+                </div>
+                <p className="text-xs text-text-muted truncate">{e.email}</p>
+                <p className="text-xs text-text-muted">{summarizeCoverage(e.coverage)}</p>
+                <div className="flex items-center gap-2 pt-1 border-t border-surface-border/60">
+                  <Button variant="outline" size="sm" type="button" disabled={toggleMut.isPending} onClick={() => toggleMut.mutate({ id: e.id, isActive: !e.isActive })}>
+                    {e.isActive ? 'Desactivar' : 'Activar'}
+                  </Button>
+                  <Button variant="outline" size="sm" type="button" onClick={() => setEditingId(editingId === e.id ? null : e.id)}>
+                    {editingId === e.id ? 'Cerrar' : 'Cobertura'}
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* ── Desktop: table ── */}
+          <div className="hidden lg:block">
+            <Table>
           <TableHeader>
             <TableRow>
               <TableHead>Nombre</TableHead>
@@ -119,6 +148,8 @@ export function ExecutivesPage() {
             ))}
           </TableBody>
         </Table>
+          </div>
+        </>
       )}
 
       {editingId && dictionaries && (

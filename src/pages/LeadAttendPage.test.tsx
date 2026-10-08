@@ -92,16 +92,16 @@ describe('LeadAttendPage', () => {
   it('renderiza header (folio), chat, Q&A y timeline al cargar', async () => {
     setUser(['leads.attend'])
     renderPage()
-    await waitFor(() => expect(screen.getByText('MC-ABC')).toBeInTheDocument())
-    // Q&A panel header
-    expect(screen.getByText('RESPUESTAS DEL FLUJO AUTOMATICO')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getAllByText('MC-ABC').at(0)).toBeInTheDocument())
+    // Q&A panel header (desktop only — mobile is behind a toggle)
+    expect(screen.getAllByText('RESPUESTAS DEL FLUJO AUTOMATICO').length).toBeGreaterThan(0)
     // Q&A
-    expect(screen.getByText('¿Estado?')).toBeInTheDocument()
-    expect(screen.getByText('Jalisco')).toBeInTheDocument()
+    expect(screen.getAllByText('¿Estado?').at(0)).toBeInTheDocument()
+    expect(screen.getAllByText('Jalisco').at(0)).toBeInTheDocument()
     // Timeline (event title "Inscrito") — header also has an "Inscrito" label
     expect(screen.getAllByText('Inscrito').length).toBeGreaterThanOrEqual(2)
     // Chat composer present (conversationId c1)
-    expect(screen.getByRole('button', { name: /enviar mensaje/i })).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: /enviar mensaje/i }).at(0)).toBeInTheDocument()
   })
 
   it('conversationId null → muestra estado vacío del chat', async () => {
@@ -109,14 +109,14 @@ describe('LeadAttendPage', () => {
     vi.mocked(leadsApi.fetchLead).mockResolvedValue(lead({ conversationId: null }))
     renderPage()
     await waitFor(() =>
-      expect(screen.getByText(/no tiene conversación de whatsapp activa/i)).toBeInTheDocument(),
+      expect(screen.getAllByText(/no tiene conversación de whatsapp activa/i).at(0)).toBeInTheDocument(),
     )
   })
 
   it('flowState paused → muestra botón Reanudar flujo', async () => {
     setUser(['leads.attend'])
     renderPage()
-    expect(await screen.findByRole('button', { name: /reanudar flujo/i })).toBeInTheDocument()
+    expect(await screen.findAllByRole('button', { name: /reanudar flujo/i }).then(els => els[0])).toBeInTheDocument()
   })
 
   it('error → muestra mensaje de error', async () => {

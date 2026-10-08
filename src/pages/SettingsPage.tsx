@@ -62,7 +62,7 @@ export function SettingsPage() {
 
   return (
     <div className="space-y-6 max-w-2xl">
-      <h1 className="text-2xl font-semibold text-text-base">Configuración</h1>
+      <h1 className="text-xl sm:text-2xl font-semibold text-text-base">Configuración</h1>
 
       <div className="rounded-lg border border-surface-border bg-surface-card p-6 space-y-4">
         <div>

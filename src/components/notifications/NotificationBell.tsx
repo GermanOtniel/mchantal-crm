@@ -6,9 +6,10 @@ import { fetchLeads } from '@/lib/api/leads'
 import { useUnreadCount } from '@/hooks/useUnreadCount'
 import { usePermission } from '@/hooks/usePermission'
 import { PERMISSIONS } from '@/lib/rbac/permissions'
+import { cn } from '@/lib/utils'
 import { relativeTime } from '@/lib/utils/relativeTime'
 
-export function NotificationBell() {
+export function NotificationBell({ variant = 'dark' }: { variant?: 'dark' | 'light' }) {
   const navigate = useNavigate()
   const canAttendLeads = usePermission(PERMISSIONS.LEADS_ATTEND)
   const { data: unreadCount } = useUnreadCount()
@@ -75,7 +76,12 @@ export function NotificationBell() {
       <button
         ref={btnRef}
         onClick={toggle}
-        className="relative p-1.5 rounded-md hover:bg-white/10 transition-colors text-white/60 hover:text-white"
+        className={cn(
+          'relative p-1.5 rounded-md transition-colors',
+          variant === 'dark'
+            ? 'hover:bg-white/10 text-white/60 hover:text-white'
+            : 'hover:bg-muted text-text-muted hover:text-text-base',
+        )}
         aria-label="Notificaciones"
       >
         <Bell size={16} />

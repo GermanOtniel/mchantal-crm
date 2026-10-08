@@ -134,6 +134,10 @@ export function FlowEditor({ value, onChange }: Props) {
 
   return (
     <div className="space-y-3">
+      <p className="text-xs text-text-muted lg:hidden">
+        💡 El editor de flujo es más cómodo en pantalla grande. Si puedes, usa una tablet o desktop.
+      </p>
+      <div className="overflow-x-auto">
       <FlowTree
         nodeId={entryId}
         pathKey={entryId}
@@ -185,6 +189,7 @@ export function FlowEditor({ value, onChange }: Props) {
           ))}
         </ul>
       )}
+      </div>
     </div>
   )
 }

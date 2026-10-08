@@ -50,7 +50,7 @@ export function RolesPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-text-base">Roles</h1>
+          <h1 className="text-xl sm:text-2xl font-semibold text-text-base">Roles</h1>
           <p className="text-sm text-text-muted">Gestiona roles y sus permisos en el sistema.</p>
         </div>
         <Button onClick={() => { setEditing(null); setFormOpen(true) }}>
@@ -65,8 +65,53 @@ export function RolesPage() {
           Aún no hay roles.
         </div>
       ) : (
-        <div className="overflow-hidden rounded-lg border border-surface-border bg-surface-card">
-          <Table>
+        <>
+          {/* ── Mobile: cards ── */}
+          <div className="flex flex-col gap-3 lg:hidden">
+            {roles.map((role) => (
+              <div key={role.id} className="rounded-lg border border-surface-border bg-surface-card p-4 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-medium text-text-base truncate">{role.name}</div>
+                    <code className="text-xs text-text-muted">{role.slug}</code>
+                  </div>
+                  {role.isSystem ? (
+                    <Badge variant="outline" className="shrink-0 gap-1">
+                      <ShieldCheck className="size-3" /> Sistema
+                    </Badge>
+                  ) : (
+                    <Badge variant="ghost" className="shrink-0 text-text-muted">Personalizado</Badge>
+                  )}
+                </div>
+                {role.description && (
+                  <p className="text-xs text-text-muted truncate">{role.description}</p>
+                )}
+                <div className="flex items-center justify-between gap-2 pt-1 border-t border-surface-border/60">
+                  <Badge variant="secondary">{role.permissions.length} permisos</Badge>
+                  <div className="flex gap-1">
+                    <Button variant="ghost" size="sm" onClick={() => setPermsFor(role)} aria-label={`Permisos de ${role.name}`}>
+                      <KeyRound className="size-4" />
+                    </Button>
+                    {!role.isSystem && (
+                      <>
+                        <Button variant="ghost" size="sm" onClick={() => { setEditing(role); setFormOpen(true) }} aria-label={`Editar ${role.name}`}>
+                          <Pencil className="size-4" />
+                        </Button>
+                        <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => setDeleting(role)} aria-label={`Eliminar ${role.name}`}>
+                          <Trash2 className="size-4" />
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* ── Desktop: table ── */}
+          <div className="hidden lg:block">
+            <div className="overflow-hidden rounded-lg border border-surface-border bg-surface-card">
+            <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Rol</TableHead>
@@ -135,7 +180,9 @@ export function RolesPage() {
               ))}
             </TableBody>
           </Table>
-        </div>
+            </div>
+          </div>
+        </>
       )}
 
       <RoleFormDialog role={editing} open={formOpen} onOpenChange={setFormOpen} />
