@@ -55,6 +55,29 @@ describe('useSendMessage', () => {
     })
   })
 
+  it('invalida ["leads"] al responder con éxito (panel de notificaciones coherente)', async () => {
+    sendMessage.mockResolvedValue({ providerMessageId: 'p', conversationId: 'c1' })
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const invalidateSpy = vi.spyOn(qc, 'invalidateQueries')
+
+    const { getByTestId } = render(
+      <QueryClientProvider client={qc}>
+        <Sender conversationId="c1" />
+      </QueryClientProvider>,
+    )
+
+    getByTestId('send').click()
+
+    const called = () =>
+      invalidateSpy.mock.calls.some((call) => call[0]?.queryKey?.[0] === 'leads')
+    await waitFor(() => {
+      expect(sendMessage).toHaveBeenCalled()
+    })
+    await waitFor(() => {
+      expect(called()).toBe(true)
+    })
+  })
+
   it('resuelve con { providerMessageId, conversationId } sin message', async () => {
     sendMessage.mockResolvedValue({ providerMessageId: 'p', conversationId: 'c1' })
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
