@@ -67,3 +67,67 @@ describe('MessageComposer — permiso leads.attend', () => {
     )
   })
 })
+describe('MessageComposer — ventana de 24 h', () => {
+  function renderWithWindow(window: Parameters<typeof MessageComposer>[0]['messagingWindow']) {
+    const qc = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    })
+    return render(
+      <QueryClientProvider client={qc}>
+        <MessageComposer conversationId="c1" leadId="l1" messagingWindow={window} />
+      </QueryClientProvider>,
+    )
+  }
+
+  const closed = {
+    status: 'closed' as const,
+    lastInboundAt: new Date(Date.now() - 30 * 60 * 60 * 1000).toISOString(),
+    expiresAt: new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString(),
+    remainingMs: 0,
+  }
+
+  const open = {
+    status: 'open' as const,
+    lastInboundAt: new Date().toISOString(),
+    expiresAt: new Date(Date.now() + 5 * 60 * 60 * 1000).toISOString(),
+    remainingMs: 5 * 60 * 60 * 1000,
+  }
+
+  it('ventana cerrada → textarea y botón deshabilitados, sin llamar a sendMessage', async () => {
+    setUser(['leads.attend'])
+    const user = userEvent.setup()
+    renderWithWindow(closed)
+
+    const textarea = screen.getByPlaceholderText(/la ventana de 24 h se cerró/i)
+    expect(textarea).toBeDisabled()
+    expect(screen.getByRole('button', { name: /enviar mensaje/i })).toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: /enviar mensaje/i }))
+    expect(whatsappApi.sendMessage).not.toHaveBeenCalled()
+  })
+
+  it('ventana cerrada → muestra el banner de aviso', () => {
+    setUser(['leads.attend'])
+    renderWithWindow(closed)
+    expect(screen.getByRole('status')).toHaveTextContent(/plantilla aprobada/i)
+  })
+
+  it('ventana abierta → permite escribir y enviar', async () => {
+    setUser(['leads.attend'])
+    const user = userEvent.setup()
+    renderWithWindow(open)
+
+    const textarea = screen.getByPlaceholderText(/escribe un mensaje/i)
+    expect(textarea).not.toBeDisabled()
+    await user.type(textarea, 'Hola lead')
+    await user.click(screen.getByRole('button', { name: /enviar mensaje/i }))
+
+    await waitFor(() => expect(whatsappApi.sendMessage).toHaveBeenCalledOnce())
+  })
+
+  it('sin messagingWindow → no bloquea (compatibilidad)', () => {
+    setUser(['leads.attend'])
+    renderComposer()
+    expect(screen.getByPlaceholderText(/escribe un mensaje/i)).not.toBeDisabled()
+  })
+})

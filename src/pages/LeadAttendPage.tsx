@@ -60,7 +60,12 @@ export function LeadAttendPage() {
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(300px,380px)] lg:h-[calc(100dvh-13rem)]">
           {/* Chat */}
           <div className="h-full min-h-0">
-            <LeadChat conversationId={lead.conversationId} leadId={lead.id} campaignId={lead.campaignId} />
+            <LeadChat
+              conversationId={lead.conversationId}
+              leadId={lead.id}
+              campaignId={lead.campaignId}
+              messagingWindow={lead.messagingWindow}
+            />
           </div>
 
           {/* Panel derecho: Q&A + timeline */}
@@ -140,7 +145,12 @@ export function LeadAttendPage() {
 
         {/* Chat fills remaining space */}
         <div className="min-h-0 flex-1">
-          <LeadChat conversationId={lead.conversationId} leadId={lead.id} campaignId={lead.campaignId} />
+          <LeadChat
+            conversationId={lead.conversationId}
+            leadId={lead.id}
+            campaignId={lead.campaignId}
+            messagingWindow={lead.messagingWindow}
+          />
         </div>
       </div>
     </>
