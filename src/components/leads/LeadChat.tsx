@@ -1,20 +1,23 @@
 import { MessageList } from '@/components/whatsapp/MessageList'
 import { MessageComposer } from '@/components/whatsapp/MessageComposer'
 import { useMessages } from '@/hooks/useMessages'
+import type { CustomerWindow } from '@/lib/api/leads'
 
 interface LeadChatProps {
   conversationId: string | null
   leadId: string
   campaignId?: string
+  messagingWindow?: CustomerWindow
 }
 
 interface ChatContentProps {
   conversationId: string
   leadId: string
   campaignId?: string
+  messagingWindow?: CustomerWindow
 }
 
-export function LeadChat({ conversationId, leadId, campaignId }: LeadChatProps) {
+export function LeadChat({ conversationId, leadId, campaignId, messagingWindow }: LeadChatProps) {
   if (conversationId == null) {
     return (
       <div className="flex h-full min-h-0 items-center justify-center">
@@ -25,10 +28,10 @@ export function LeadChat({ conversationId, leadId, campaignId }: LeadChatProps) 
     )
   }
 
-  return <ChatContent conversationId={conversationId} leadId={leadId} campaignId={campaignId} />
+  return <ChatContent conversationId={conversationId} leadId={leadId} campaignId={campaignId} messagingWindow={messagingWindow} />
 }
 
-function ChatContent({ conversationId, leadId: _leadId, campaignId }: ChatContentProps) {
+function ChatContent({ conversationId, leadId, campaignId, messagingWindow }: ChatContentProps) {
   const q = useMessages(conversationId)
   const messages = q.data
     ? q.data.pages.flatMap((p) => p.items).slice().reverse()
@@ -43,7 +46,12 @@ function ChatContent({ conversationId, leadId: _leadId, campaignId }: ChatConten
         hasNextPage={Boolean(q.hasNextPage)}
         onLoadOlder={() => void q.fetchNextPage()}
       />
-      <MessageComposer conversationId={conversationId} campaignId={campaignId} />
+      <MessageComposer
+        conversationId={conversationId}
+        campaignId={campaignId}
+        messagingWindow={messagingWindow}
+        leadId={leadId}
+      />
     </div>
   )
 }
