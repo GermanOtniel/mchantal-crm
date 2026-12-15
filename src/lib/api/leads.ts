@@ -75,6 +75,15 @@ export async function fetchUnreadCount(): Promise<number> {
 }
 
 export type LeadQAItem = { storeAs: string; prompt: string; value: string }
+
+/** Ventana de servicio de 24 h de WhatsApp (customer service window). */
+export type CustomerWindow = {
+  status: 'open' | 'closing' | 'closed' | 'never'
+  lastInboundAt: string | null
+  expiresAt: string | null
+  remainingMs: number
+}
+
 export type LeadDetail = {
   id: string
   folio: string | null
@@ -87,6 +96,7 @@ export type LeadDetail = {
   enrolledAt: string
   flowState: 'active' | 'paused' | 'completed' | null
   conversationId: string | null
+  messagingWindow: CustomerWindow
   answers: LeadQAItem[]
   siblings: { campaignName: string; assignedExecutiveName: string }[]
 }

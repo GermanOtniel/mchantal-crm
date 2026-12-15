@@ -186,13 +186,10 @@ export function useWhatsAppRealtime({
                 parsed.type === 'conversation.updated' &&
                 isConversationUpdatedPayload(parsed.payload)
               ) {
-                const payload = parsed.payload
-                if (payload.needsReply) {
-                  debounceLeadsInvalidation()
-                  void queryClient.invalidateQueries({ queryKey: ['unread-count'] })
-                } else {
-                  void queryClient.invalidateQueries({ queryKey: ['unread-count'] })
-                }
+                // Tanto inbound (needsReply=true) como la respuesta que lo
+                // limpia (false) deben refrescar listados de leads + contador.
+                debounceLeadsInvalidation()
+                void queryClient.invalidateQueries({ queryKey: ['unread-count'] })
               }
 
               if (

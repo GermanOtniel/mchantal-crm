@@ -47,6 +47,9 @@ export function useSendMessage(conversationId: string | undefined) {
       await queryClient.invalidateQueries({
         queryKey: ['whatsapp', 'messages', conversationId],
       })
+      // La respuesta puede limpiar needsReply → invalidar cachés de leads
+      // (listados + panel de notificaciones del bell).
+      void queryClient.invalidateQueries({ queryKey: ['leads'] })
     },
     onError: (_error, _text, context) => {
       if (!conversationId || !context?.previousMessages) return

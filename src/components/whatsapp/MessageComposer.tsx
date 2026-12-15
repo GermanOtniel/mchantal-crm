@@ -1,5 +1,7 @@
 import { useRef, useState, useMemo } from 'react'
 import { SendHorizonal, Paperclip, FileText, X, Loader2 } from 'lucide-react'
+import { useQueryClient } from '@tanstack/react-query'
+import { isAxiosError } from 'axios'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { getApiErrorMessage } from '@/lib/api/auth'
@@ -9,13 +11,30 @@ import { useCampaignDocuments } from '@/hooks/useCampaignDocuments'
 import { usePermission } from '@/hooks/usePermission'
 import { PERMISSIONS } from '@/lib/rbac/permissions'
 import { cn } from '@/lib/utils'
+import { isWindowBlocked, useWindowClock } from '@/lib/whatsapp/window'
+import { MessagingWindowBanner } from './MessagingWindowBanner'
 import { toast } from 'sonner'
 import type { CampaignDocument } from '@/lib/api/campaign-documents'
+import type { CustomerWindow } from '@/lib/api/leads'
 
 interface MessageComposerProps {
   conversationId: string
   campaignId?: string
+  /** Ventana de 24 h derivada del API; si falta, el composer no se bloquea. */
+  messagingWindow?: CustomerWindow
+  /** Necesario para refrescar el lead cuando Meta rechaza por ventana cerrada. */
+  leadId?: string
 }
+
+const OPEN_WINDOW: CustomerWindow = {
+  status: 'open',
+  lastInboundAt: null,
+  expiresAt: null,
+  remainingMs: 0,
+}
+
+const WINDOW_BLOCKED_PLACEHOLDER =
+  'La ventana de 24 h se cerró: solo puedes enviar plantillas aprobadas por Meta.'
 
 function focusTextarea(textarea: HTMLTextAreaElement | null) {
   requestAnimationFrame(() => {
@@ -29,7 +48,7 @@ function formatFileSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
-export function MessageComposer({ conversationId, campaignId }: MessageComposerProps) {
+export function MessageComposer({ conversationId, campaignId, messagingWindow, leadId }: MessageComposerProps) {
   const [text, setText] = useState('')
   const [showDocPicker, setShowDocPicker] = useState(false)
   const [selectedDoc, setSelectedDoc] = useState<CampaignDocument | null>(null)
@@ -39,6 +58,9 @@ export function MessageComposer({ conversationId, campaignId }: MessageComposerP
   const sendMedia = useSendMediaMessage(conversationId)
   const canSend = usePermission(PERMISSIONS.LEADS_ATTEND)
   const { data: documents, isLoading: docsLoading } = useCampaignDocuments(campaignId)
+  const queryClient = useQueryClient()
+  const { state: windowState } = useWindowClock(messagingWindow ?? OPEN_WINDOW)
+  const windowBlocked = messagingWindow != null && isWindowBlocked(windowState)
 
   const activeDocs = useMemo(
     () => documents?.filter((d) => !('deletedAt' in d) || !(d as Record<string, unknown>).deletedAt) ?? [],
@@ -49,8 +71,30 @@ export function MessageComposer({ conversationId, campaignId }: MessageComposerP
     return null
   }
 
+  /**
+   * Meta rechazó por ventana cerrada (carrera entre render y envío, o caché
+   * stale): se explica el motivo y se refresca el lead para que el banner y el
+   * composer se bloqueen con el estado real.
+   */
+  function handleSendError(error: unknown, fallback: string) {
+    const code = isAxiosError(error)
+      ? (error.response?.data as { code?: string } | undefined)?.code
+      : undefined
+
+    if (code === 'WINDOW_CLOSED') {
+      toast.error('La ventana de 24 h se cerró. Solo puedes contactar al lead con una plantilla aprobada.')
+      if (leadId) {
+        void queryClient.invalidateQueries({ queryKey: ['lead', leadId] })
+      }
+      return
+    }
+
+    toast.error(getApiErrorMessage(error, fallback))
+  }
+
   function handleSubmit(e?: React.FormEvent) {
     e?.preventDefault()
+    if (windowBlocked) return
 
     // If a document is selected, send media
     if (selectedDoc) {
@@ -74,7 +118,7 @@ export function MessageComposer({ conversationId, campaignId }: MessageComposerP
             focusTextarea(textareaRef.current)
           },
           onError: (error) => {
-            toast.error(getApiErrorMessage(error, 'No se pudo enviar el documento.'))
+            handleSendError(error, 'No se pudo enviar el documento.')
           },
         },
       )
@@ -92,7 +136,7 @@ export function MessageComposer({ conversationId, campaignId }: MessageComposerP
       onError: (error) => {
         setText((current) => current || textToSend)
         focusTextarea(textareaRef.current)
-        toast.error(getApiErrorMessage(error, 'No se pudo enviar el mensaje.'))
+        handleSendError(error, 'No se pudo enviar el mensaje.')
       },
     })
   }
@@ -106,6 +150,7 @@ export function MessageComposer({ conversationId, campaignId }: MessageComposerP
 
   return (
     <div className="shrink-0">
+      {messagingWindow != null && <MessagingWindowBanner window={messagingWindow} />}
       {/* Document picker popover */}
       {showDocPicker && (
         <div className="border-t border-surface-border bg-surface-card p-3">
@@ -197,6 +242,7 @@ export function MessageComposer({ conversationId, campaignId }: MessageComposerP
             size="icon"
             variant="ghost"
             onClick={() => setShowDocPicker((v) => !v)}
+            disabled={windowBlocked}
             className="shrink-0 text-text-muted hover:text-text-base"
             aria-label="Adjuntar documento"
           >
@@ -209,6 +255,7 @@ export function MessageComposer({ conversationId, campaignId }: MessageComposerP
             value={caption}
             onChange={(e) => setCaption(e.target.value)}
             placeholder="Caption (opcional)…"
+            disabled={windowBlocked}
             className="min-h-[44px] flex-1 rounded-md border border-surface-border bg-surface-card px-3 py-2 text-sm"
           />
         ) : (
@@ -217,7 +264,8 @@ export function MessageComposer({ conversationId, campaignId }: MessageComposerP
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Escribe un mensaje..."
+            placeholder={windowBlocked ? WINDOW_BLOCKED_PLACEHOLDER : 'Escribe un mensaje...'}
+            disabled={windowBlocked}
             rows={2}
             className="min-h-[44px] resize-none"
           />
@@ -225,9 +273,10 @@ export function MessageComposer({ conversationId, campaignId }: MessageComposerP
         <Button
           type="submit"
           size="icon"
-          disabled={(!text.trim() && !selectedDoc) || sendMedia.isPending}
+          disabled={windowBlocked || (!text.trim() && !selectedDoc) || sendMedia.isPending}
           className="shrink-0 bg-brand-primary text-white hover:bg-brand-primary-hover"
           aria-label={selectedDoc ? 'Enviar documento' : 'Enviar mensaje'}
+          title={windowBlocked ? 'Ventana de 24 h cerrada: solo plantillas aprobadas' : undefined}
         >
           {sendMedia.isPending ? (
             <Loader2 className="size-4 animate-spin" />
