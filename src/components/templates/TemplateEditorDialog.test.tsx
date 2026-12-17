@@ -58,6 +58,7 @@ describe('TemplateEditorDialog — crear', () => {
     fireEvent.click(save)
     await waitFor(() => expect(createMutate).toHaveBeenCalledWith(expect.objectContaining({
       name: 'nombre_bonito',
+      category: 'UTILITY',
       language: 'es',
       body: 'Hola {{1}}, cita {{2}}.',
       examples: ['Ana', '10 am'],
