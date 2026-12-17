@@ -126,7 +126,14 @@ export function MessageBubble({ message }: MessageBubbleProps) {
                 <span>{message.mediaFileName ?? `[${message.mediaType}]`}</span>
               </p>
             ) : (
-              <p className="whitespace-pre-wrap break-words">{text}</p>
+              <>
+                {message.type === 'template' && (
+                  <p className="mb-0.5 inline-flex items-center gap-1 rounded-full border border-white/20 px-1.5 py-0.5 text-[10px] leading-none text-white/80">
+                    Plantilla
+                  </p>
+                )}
+                <p className="whitespace-pre-wrap break-words">{text}</p>
+              </>
             )}
           </>
         )}

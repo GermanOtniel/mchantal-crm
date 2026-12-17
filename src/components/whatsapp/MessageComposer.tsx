@@ -13,15 +13,18 @@ import { PERMISSIONS } from '@/lib/rbac/permissions'
 import { cn } from '@/lib/utils'
 import { isWindowBlocked, useWindowClock } from '@/lib/whatsapp/window'
 import { MessagingWindowBanner } from './MessagingWindowBanner'
+import { TemplatePickerDialog } from './TemplatePickerDialog'
 import { toast } from 'sonner'
 import type { CampaignDocument } from '@/lib/api/campaign-documents'
-import type { CustomerWindow } from '@/lib/api/leads'
+import type { CustomerWindow, TemplateLock } from '@/lib/api/leads'
 
 interface MessageComposerProps {
   conversationId: string
   campaignId?: string
   /** Ventana de 24 h derivada del API; si falta, el composer no se bloquea. */
   messagingWindow?: CustomerWindow
+  /** Candado de costo de plantillas (cooldown/tope) del lead. */
+  templateLock?: TemplateLock
   /** Necesario para refrescar el lead cuando Meta rechaza por ventana cerrada. */
   leadId?: string
 }
@@ -48,9 +51,10 @@ function formatFileSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
-export function MessageComposer({ conversationId, campaignId, messagingWindow, leadId }: MessageComposerProps) {
+export function MessageComposer({ conversationId, campaignId, messagingWindow, leadId, templateLock }: MessageComposerProps) {
   const [text, setText] = useState('')
   const [showDocPicker, setShowDocPicker] = useState(false)
+  const [showTemplatePicker, setShowTemplatePicker] = useState(false)
   const [selectedDoc, setSelectedDoc] = useState<CampaignDocument | null>(null)
   const [caption, setCaption] = useState('')
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -151,6 +155,32 @@ export function MessageComposer({ conversationId, campaignId, messagingWindow, l
   return (
     <div className="shrink-0">
       {messagingWindow != null && <MessagingWindowBanner window={messagingWindow} />}
+      {/* Re-engagement: con la ventana cerrada/never la única vía es una plantilla aprobada (con costo). */}
+      {windowBlocked && (
+        <div className="flex items-center justify-between gap-2 border-t border-surface-border bg-amber-50 px-3 py-2 sm:px-4">
+          <p className="truncate text-xs text-amber-800">
+            Contacta al lead con una plantilla aprobada (tiene costo por mensaje entregado).
+          </p>
+          <button
+            type="button"
+            onClick={() => setShowTemplatePicker(true)}
+            className="flex shrink-0 items-center gap-1.5 rounded-lg bg-brand-primary px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-primary-hover"
+            aria-label="Enviar plantilla"
+          >
+            <FileText className="size-3.5" />
+            Enviar plantilla
+          </button>
+        </div>
+      )}
+      {showTemplatePicker && (
+        <TemplatePickerDialog
+          open
+          onClose={() => setShowTemplatePicker(false)}
+          conversationId={conversationId}
+          leadId={leadId}
+          templateLock={templateLock}
+        />
+      )}
       {/* Document picker popover */}
       {showDocPicker && (
         <div className="border-t border-surface-border bg-surface-card p-3">

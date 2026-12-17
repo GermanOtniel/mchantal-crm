@@ -8,6 +8,9 @@ import { useAuthStore } from '@/store/authStore'
 
 vi.mock('@/lib/api/whatsapp', () => ({
   sendMessage: vi.fn(),
+  listTemplates: vi.fn(async () => []),
+  syncTemplates: vi.fn(async () => ({ synced: 0 })),
+  sendTemplateMessage: vi.fn(),
 }))
 
 function renderComposer() {
@@ -129,5 +132,53 @@ describe('MessageComposer — ventana de 24 h', () => {
     setUser(['leads.attend'])
     renderComposer()
     expect(screen.getByPlaceholderText(/escribe un mensaje/i)).not.toBeDisabled()
+  })
+})
+
+describe('MessageComposer — botón de plantilla (re-engagement)', () => {
+  const closed = {
+    status: 'closed' as const,
+    lastInboundAt: new Date(Date.now() - 30 * 60 * 60 * 1000).toISOString(),
+    expiresAt: new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString(),
+    remainingMs: 0,
+  }
+
+  it('ventana cerrada → muestra botón "Enviar plantilla"; al abrirlo aparece el picker', async () => {
+    setUser(['leads.attend'])
+    const qc = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    })
+    render(
+      <QueryClientProvider client={qc}>
+        <MessageComposer conversationId="c1" leadId="l1" messagingWindow={closed} />
+      </QueryClientProvider>,
+    )
+    const user = userEvent.setup()
+    const button = screen.getByRole('button', { name: /enviar plantilla/i })
+    expect(button).toBeInTheDocument()
+    await user.click(button)
+    expect(screen.getByRole('dialog', { name: /enviar plantilla de whatsapp/i })).toBeInTheDocument()
+  })
+
+  it('ventana abierta → NO muestra el botón de plantilla', () => {
+    setUser(['leads.attend'])
+    const qc = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    })
+    render(
+      <QueryClientProvider client={qc}>
+        <MessageComposer
+          conversationId="c1"
+          leadId="l1"
+          messagingWindow={{
+            status: 'open',
+            lastInboundAt: new Date().toISOString(),
+            expiresAt: new Date(Date.now() + 5 * 60 * 60 * 1000).toISOString(),
+            remainingMs: 5 * 60 * 60 * 1000,
+          }}
+        />
+      </QueryClientProvider>,
+    )
+    expect(screen.queryByRole('button', { name: /enviar plantilla/i })).toBeNull()
   })
 })
