@@ -88,6 +88,23 @@ export function LeadAttendHeader({ lead, onMutated }: LeadAttendHeaderProps) {
         </Info>
       </div>
 
+      {lead.messageStats && (
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-text-muted">
+          <span className="rounded-full border border-surface-border bg-surface-muted/30 px-2 py-0.5">
+            Enviados: <span className="tabular-nums text-text-base">{lead.messageStats.outboundSent}</span>
+          </span>
+          <span className="rounded-full border border-surface-border bg-surface-muted/30 px-2 py-0.5">
+            Con costo: <span className="tabular-nums text-text-base">{lead.messageStats.charged}</span>
+          </span>
+          <span className="rounded-full border border-surface-border bg-surface-muted/30 px-2 py-0.5">
+            Plantillas: <span className="tabular-nums text-text-base">{lead.messageStats.templatesSent}</span>
+          </span>
+          <span className="rounded-full border border-surface-border bg-surface-muted/30 px-2 py-0.5">
+            Costo aprox.: <span className="tabular-nums text-text-base">MX$ {lead.messageStats.templateSpendMxn.toFixed(2)}</span>
+          </span>
+        </div>
+      )}
+
       <div className="mt-3 flex flex-wrap gap-2">
         {canReassign && (
           <Button variant="outline" onClick={() => setReassignOpen(true)}>

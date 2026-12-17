@@ -13,6 +13,7 @@ import {
   type CampaignPerformance,
   type KpiCard,
 } from '@/lib/api/analytics'
+import { WhatsappUsageBlock } from '@/components/analytics/WhatsappUsageBlock'
 
 const CHART_COLORS = ['#f93d85', '#8b5cf6', '#06b6d4', '#f59e0b', '#10b981', '#6366f1']
 
@@ -265,6 +266,8 @@ export function AnalyticsPage() {
           </tbody>
         </table>
       </div>
+
+      <WhatsappUsageBlock />
     </div>
   )
 }
