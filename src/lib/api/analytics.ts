@@ -69,6 +69,50 @@ export async function fetchCampaignAnalyticsKpis(campaignId: string): Promise<Ov
   return data
 }
 
+/* ─── Contadores de costo WhatsApp (Fase 3) ─────────────────────────────── */
+
+export type WhatsappCategorySpend = {
+  category: string
+  count: number
+  mxn: number | null
+}
+
+export type WhatsappUsage = {
+  period: { from: string; to: string }
+  outbound: {
+    sent: number
+    delivered: number
+    charged: number
+    free: number
+    unclassified: number
+  }
+  templates: { sent: number; delivered: number; charged: number }
+  spendEstimate: { mxn: number; byCategory: WhatsappCategorySpend[] }
+}
+
+export type WhatsappMetaUsage = {
+  granularity: 'DAILY'
+  volume: number
+  cost: number
+  byDay: Array<{ date: string; volume: number; cost: number }>
+}
+
+export async function fetchWhatsappUsage(params: { month?: string }): Promise<WhatsappUsage> {
+  const { data } = await api.get<WhatsappUsage>('/v1/analytics/whatsapp-usage', { params })
+  return data
+}
+
+/** 503 META_USAGE_UNAVAILABLE (env/tokens faltantes o rechazo de Meta) se propaga. */
+export async function fetchWhatsappMetaUsage(params: {
+  from: string
+  to: string
+}): Promise<WhatsappMetaUsage> {
+  const { data } = await api.get<WhatsappMetaUsage>('/v1/analytics/whatsapp-meta-usage', {
+    params,
+  })
+  return data
+}
+
 export async function fetchCampaignAnalyticsCharts(
   campaignId: string,
   params: { from?: string; to?: string },

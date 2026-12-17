@@ -105,8 +105,16 @@ export type LeadDetail = {
   conversationId: string | null
   messagingWindow: CustomerWindow
   templateLock?: TemplateLock
+  messageStats?: LeadMessageStats | null
   answers: LeadQAItem[]
   siblings: { campaignName: string; assignedExecutiveName: string }[]
+}
+export type LeadMessageStats = {
+  outboundSent: number
+  delivered: number
+  charged: number
+  templatesSent: number
+  templateSpendMxn: number
 }
 export type LeadEvent = {
   id: string
