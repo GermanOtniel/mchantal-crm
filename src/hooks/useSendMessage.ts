@@ -7,7 +7,7 @@ import {
   type MessagesCache,
 } from '@/lib/whatsapp/messageCache'
 
-export function useSendMessage(conversationId: string | undefined) {
+export function useSendMessage(conversationId: string | undefined, leadId?: string) {
   const queryClient = useQueryClient()
 
   return useMutation({
@@ -48,8 +48,13 @@ export function useSendMessage(conversationId: string | undefined) {
         queryKey: ['whatsapp', 'messages', conversationId],
       })
       // La respuesta puede limpiar needsReply → invalidar cachés de leads
-      // (listados + panel de notificaciones del bell).
+      // (listados + panel de notificaciones del bell) y el lead atendido,
+      // que es donde vive el badge "requiere respuesta" del encabezado.
       void queryClient.invalidateQueries({ queryKey: ['leads'] })
+      void queryClient.invalidateQueries({ queryKey: ['unread-count'] })
+      if (leadId) {
+        void queryClient.invalidateQueries({ queryKey: ['lead', leadId] })
+      }
     },
     onError: (_error, _text, context) => {
       if (!conversationId || !context?.previousMessages) return
