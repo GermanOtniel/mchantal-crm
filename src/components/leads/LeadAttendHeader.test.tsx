@@ -48,6 +48,7 @@ const base = (over: Partial<LeadDetail> = {}): LeadDetail => ({
   flowState: 'paused',
   conversationId: 'c1',
   answers: [],
+  siblings: [],
   ...over,
 })
 
@@ -186,5 +187,26 @@ describe('LeadAttendHeader', () => {
     await waitFor(() =>
       expect(getApiErrorMessage).toHaveBeenCalledWith(expect.any(Error), 'No se pudo reanudar el flujo.'),
     )
+  })
+
+  describe('contadores de costo del lead (Fase 3)', () => {
+    it('muestra los chips con messageStats', () => {
+      setUser(ALL_PERMS)
+      renderHeader(
+        base({
+          messageStats: { outboundSent: 9, delivered: 8, charged: 2, templatesSent: 2, templateSpendMxn: 1.46 },
+        })
+      )
+      expect(screen.getByText(/Enviados:/)).toHaveTextContent('9')
+      expect(screen.getByText(/Con costo:/)).toHaveTextContent('2')
+      expect(screen.getByText(/Plantillas:/)).toHaveTextContent('2')
+      expect(screen.getByText(/Costo aprox\./)).toHaveTextContent('MX$ 1.46')
+    })
+
+    it('sin messageStats no muestra la fila (leads sin conversación)', () => {
+      setUser(ALL_PERMS)
+      renderHeader(base({ messageStats: null }))
+      expect(screen.queryByText(/Costo aprox\./)).not.toBeInTheDocument()
+    })
   })
 })
