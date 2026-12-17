@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { BarChart3, ChevronLeft, ChevronRight, LogOut, Megaphone, BookOpen, Users, Inbox, ShieldCheck, UserCog, Settings, Menu } from 'lucide-react'
+import { BarChart3, ChevronLeft, ChevronRight, LogOut, Megaphone, BookOpen, Users, Inbox, ShieldCheck, UserCog, Settings, Menu, Send } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useUIStore } from '@/store/uiStore'
 import { useAuthStore } from '@/store/authStore'
@@ -31,6 +31,7 @@ export function Sidebar() {
   const canExecutives = usePermission(PERMISSIONS.USERS_MANAGE)
   const canRoles = usePermission(PERMISSIONS.ROLES_MANAGE)
   const canUsers = usePermission(PERMISSIONS.USERS_MANAGE)
+  const canTemplates = usePermission(PERMISSIONS.WHATSAPP_TEMPLATES_MANAGE)
   const canAttendLeads = usePermission(PERMISSIONS.LEADS_ATTEND)
   const showSettings = canRoles || canUsers
   const { data: unreadCount } = useUnreadCount()
@@ -119,6 +120,12 @@ export function Sidebar() {
               <NavLink to="/settings/users" className={({ isActive }) => itemClass(isActive)}>
                 <UserCog size={16} className="shrink-0" />
                 {!sidebarCollapsed && <span>Usuarios</span>}
+              </NavLink>
+            )}
+            {canTemplates && (
+              <NavLink to="/plantillas" className={({ isActive }) => itemClass(isActive)}>
+                <Send size={16} className="shrink-0" />
+                {!sidebarCollapsed && <span>Plantillas</span>}
               </NavLink>
             )}
           </>
