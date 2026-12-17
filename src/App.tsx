@@ -17,6 +17,7 @@ import { ExecutivesPage } from '@/pages/ExecutivesPage'
 import { LeadsPage } from '@/pages/LeadsPage'
 import { LeadAttendPage } from '@/pages/LeadAttendPage'
 import { RolesPage } from '@/pages/RolesPage'
+import { TemplatesPage } from '@/pages/TemplatesPage'
 import { UsersPage } from '@/pages/UsersPage'
 import { SettingsPage } from '@/pages/SettingsPage'
 
@@ -186,6 +187,14 @@ export default function App() {
           element={
             <RequirePermission permission={PERMISSIONS.USERS_MANAGE}>
               <UsersPage />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="plantillas"
+          element={
+            <RequirePermission permission={PERMISSIONS.WHATSAPP_TEMPLATES_MANAGE}>
+              <TemplatesPage />
             </RequirePermission>
           }
         />
