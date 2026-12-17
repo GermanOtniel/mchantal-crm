@@ -61,6 +61,8 @@ export function MessageComposer({ conversationId, campaignId, messagingWindow, l
   const sendMessage = useSendMessage(conversationId)
   const sendMedia = useSendMediaMessage(conversationId)
   const canSend = usePermission(PERMISSIONS.LEADS_ATTEND)
+  // Enviar plantillas es UN permiso aparte: leads.attend ya no lo hereda.
+  const canSendTemplates = usePermission(PERMISSIONS.WHATSAPP_TEMPLATES_SEND)
   const { data: documents, isLoading: docsLoading } = useCampaignDocuments(campaignId)
   const queryClient = useQueryClient()
   const { state: windowState } = useWindowClock(messagingWindow ?? OPEN_WINDOW)
@@ -155,8 +157,8 @@ export function MessageComposer({ conversationId, campaignId, messagingWindow, l
   return (
     <div className="shrink-0">
       {messagingWindow != null && <MessagingWindowBanner window={messagingWindow} />}
-      {/* Re-engagement: con la ventana cerrada/never la única vía es una plantilla aprobada (con costo). */}
-      {windowBlocked && (
+      {/* Re-engagement: solo con el permiso whatsapp_templates.send (separado de leads.attend). */}
+      {windowBlocked && canSendTemplates && (
         <div className="flex items-center justify-between gap-2 border-t border-surface-border bg-amber-50 px-3 py-2 sm:px-4">
           <p className="truncate text-xs text-amber-800">
             Contacta al lead con una plantilla aprobada (tiene costo por mensaje entregado).
