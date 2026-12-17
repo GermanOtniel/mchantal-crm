@@ -1,13 +1,14 @@
 import { MessageList } from '@/components/whatsapp/MessageList'
 import { MessageComposer } from '@/components/whatsapp/MessageComposer'
 import { useMessages } from '@/hooks/useMessages'
-import type { CustomerWindow } from '@/lib/api/leads'
+import type { CustomerWindow, TemplateLock } from '@/lib/api/leads'
 
 interface LeadChatProps {
   conversationId: string | null
   leadId: string
   campaignId?: string
   messagingWindow?: CustomerWindow
+  templateLock?: TemplateLock
 }
 
 interface ChatContentProps {
@@ -15,9 +16,10 @@ interface ChatContentProps {
   leadId: string
   campaignId?: string
   messagingWindow?: CustomerWindow
+  templateLock?: TemplateLock
 }
 
-export function LeadChat({ conversationId, leadId, campaignId, messagingWindow }: LeadChatProps) {
+export function LeadChat({ conversationId, leadId, campaignId, messagingWindow, templateLock }: LeadChatProps) {
   if (conversationId == null) {
     return (
       <div className="flex h-full min-h-0 items-center justify-center">
@@ -28,10 +30,10 @@ export function LeadChat({ conversationId, leadId, campaignId, messagingWindow }
     )
   }
 
-  return <ChatContent conversationId={conversationId} leadId={leadId} campaignId={campaignId} messagingWindow={messagingWindow} />
+  return <ChatContent conversationId={conversationId} leadId={leadId} campaignId={campaignId} messagingWindow={messagingWindow} templateLock={templateLock} />
 }
 
-function ChatContent({ conversationId, leadId, campaignId, messagingWindow }: ChatContentProps) {
+function ChatContent({ conversationId, leadId, campaignId, messagingWindow, templateLock }: ChatContentProps) {
   const q = useMessages(conversationId)
   const messages = q.data
     ? q.data.pages.flatMap((p) => p.items).slice().reverse()
@@ -51,6 +53,7 @@ function ChatContent({ conversationId, leadId, campaignId, messagingWindow }: Ch
         campaignId={campaignId}
         messagingWindow={messagingWindow}
         leadId={leadId}
+        templateLock={templateLock}
       />
     </div>
   )

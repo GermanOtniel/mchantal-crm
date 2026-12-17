@@ -84,6 +84,13 @@ export type CustomerWindow = {
   remainingMs: number
 }
 
+/** Candado de costo de plantillas (design 2026-12-15). */
+export type TemplateLock = {
+  blocked: boolean
+  cooldownExpiresAt: string | null
+  dailyRemaining: number | null
+}
+
 export type LeadDetail = {
   id: string
   folio: string | null
@@ -97,6 +104,7 @@ export type LeadDetail = {
   flowState: 'active' | 'paused' | 'completed' | null
   conversationId: string | null
   messagingWindow: CustomerWindow
+  templateLock?: TemplateLock
   answers: LeadQAItem[]
   siblings: { campaignName: string; assignedExecutiveName: string }[]
 }

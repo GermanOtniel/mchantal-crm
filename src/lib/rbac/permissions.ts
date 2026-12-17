@@ -16,6 +16,7 @@ export const PERMISSIONS = {
   LEADS_REASSIGN: 'leads.reassign',
   LEADS_CHANGE_STATUS: 'leads.change_status',
   ANALYTICS_READ: 'analytics.read',
+  WHATSAPP_TEMPLATES_MANAGE: 'whatsapp_templates.manage',
 } as const
 
 export type PermissionKey = (typeof PERMISSIONS)[keyof typeof PERMISSIONS]

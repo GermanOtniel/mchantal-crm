@@ -65,6 +65,7 @@ export function LeadAttendPage() {
               leadId={lead.id}
               campaignId={lead.campaignId}
               messagingWindow={lead.messagingWindow}
+              templateLock={lead.templateLock}
             />
           </div>
 
@@ -150,6 +151,7 @@ export function LeadAttendPage() {
             leadId={lead.id}
             campaignId={lead.campaignId}
             messagingWindow={lead.messagingWindow}
+            templateLock={lead.templateLock}
           />
         </div>
       </div>
