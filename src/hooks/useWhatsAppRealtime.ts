@@ -190,6 +190,12 @@ export function useWhatsAppRealtime({
                 // limpia (false) deben refrescar listados de leads + contador.
                 debounceLeadsInvalidation()
                 void queryClient.invalidateQueries({ queryKey: ['unread-count'] })
+                // El payload trae el lead afectado: refrescar su detalle aunque
+                // el evento venga de otro cliente (el hook corre sin leadId).
+                const { leadId: eventLeadId } = parsed.payload
+                if (eventLeadId) {
+                  void queryClient.invalidateQueries({ queryKey: ['lead', eventLeadId] })
+                }
               }
 
               if (
