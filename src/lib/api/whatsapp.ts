@@ -135,3 +135,56 @@ export async function sendTemplateMessage(payload: SendTemplatePayload): Promise
   )
   return data
 }
+
+/** ---------- Gestión de plantillas (Fase 2, CRUD) ---------- */
+
+export type TemplateButtonSpec = {
+  type: 'URL' | 'PHONE_NUMBER' | 'QUICK_REPLY'
+  text: string
+  url?: string
+  phone_number?: string
+}
+
+export type CreateTemplatePayload = {
+  name: string
+  category: 'MARKETING' | 'UTILITY'
+  language: 'es' | 'es_MX'
+  body: string
+  examples?: string[]
+  headerText?: string | null
+  footerText?: string | null
+  buttons?: TemplateButtonSpec[]
+}
+
+export type EditTemplatePayload = {
+  category?: 'MARKETING' | 'UTILITY'
+  body: string
+  examples?: string[]
+  headerText?: string | null
+  footerText?: string | null
+  buttons?: TemplateButtonSpec[]
+}
+
+export type TemplateManageResult = { id: string; status: string; category: string | null }
+
+export async function createTemplate(payload: CreateTemplatePayload): Promise<TemplateManageResult> {
+  const { data } = await api.post<TemplateManageResult>('/v1/whatsapp/templates', payload)
+  return data
+}
+
+export async function editTemplate(id: string, payload: EditTemplatePayload): Promise<TemplateManageResult> {
+  const { data } = await api.post<TemplateManageResult>(`/v1/whatsapp/templates/${id}`, payload)
+  return data
+}
+
+export async function deleteTemplate(id: string): Promise<{ deleted: boolean }> {
+  const { data } = await api.delete<{ deleted: boolean }>(`/v1/whatsapp/templates/${id}`)
+  return data
+}
+
+export async function listAllTemplates(): Promise<TemplateItem[]> {
+  const { data } = await api.get<{ items: TemplateItem[] }>('/v1/whatsapp/templates', {
+    params: { status: 'ALL' },
+  })
+  return data.items
+}
