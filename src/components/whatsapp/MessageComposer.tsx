@@ -58,8 +58,8 @@ export function MessageComposer({ conversationId, campaignId, messagingWindow, l
   const [selectedDoc, setSelectedDoc] = useState<CampaignDocument | null>(null)
   const [caption, setCaption] = useState('')
   const textareaRef = useRef<HTMLTextAreaElement>(null)
-  const sendMessage = useSendMessage(conversationId)
-  const sendMedia = useSendMediaMessage(conversationId)
+  const sendMessage = useSendMessage(conversationId, leadId)
+  const sendMedia = useSendMediaMessage(conversationId, leadId)
   const canSend = usePermission(PERMISSIONS.LEADS_ATTEND)
   // Enviar plantillas es UN permiso aparte: leads.attend ya no lo hereda.
   const canSendTemplates = usePermission(PERMISSIONS.WHATSAPP_TEMPLATES_SEND)
