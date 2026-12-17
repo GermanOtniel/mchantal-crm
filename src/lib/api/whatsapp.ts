@@ -82,3 +82,56 @@ export async function sendMediaMessage(
   )
   return data
 }
+
+/** ---------- Plantillas de WhatsApp (design 2026-12-15) ---------- */
+
+export type TemplateButton = {
+  type: string
+  text: string
+  url?: string
+  phone_number?: string
+}
+
+export type TemplateItem = {
+  id: string
+  name: string
+  language: string
+  category: string
+  status: string
+  qualityScore: string | null
+  parameterFormat: string
+  bodyText: string | null
+  headerText: string | null
+  footerText: string | null
+  buttons: TemplateButton[] | null
+  variablesCount: number
+  sendSupported: boolean
+  lastSyncedAt: string
+}
+
+export type SyncTemplatesResult = { synced: number }
+
+export async function listTemplates(): Promise<TemplateItem[]> {
+  const { data } = await api.get<{ items: TemplateItem[] }>('/v1/whatsapp/templates')
+  return data.items
+}
+
+export async function syncTemplates(): Promise<SyncTemplatesResult> {
+  const { data } = await api.post<SyncTemplatesResult>('/v1/whatsapp/templates/sync')
+  return data
+}
+
+export type SendTemplatePayload = {
+  conversationId: string
+  templateId: string
+  /** POSITIONAL: array en orden {{1}}.. · NAMED: record {nombre: valor}. */
+  variables: string[] | Record<string, string>
+}
+
+export async function sendTemplateMessage(payload: SendTemplatePayload): Promise<SendMessageResult> {
+  const { data } = await api.post<SendMessageResult>(
+    '/v1/whatsapp/messages/template',
+    payload,
+  )
+  return data
+}
