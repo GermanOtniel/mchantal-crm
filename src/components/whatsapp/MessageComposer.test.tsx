@@ -144,7 +144,7 @@ describe('MessageComposer — botón de plantilla (re-engagement)', () => {
   }
 
   it('ventana cerrada → muestra botón "Enviar plantilla"; al abrirlo aparece el picker', async () => {
-    setUser(['leads.attend'])
+    setUser(['leads.attend', 'whatsapp_templates.send'])
     const qc = new QueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     })
@@ -175,6 +175,28 @@ describe('MessageComposer — botón de plantilla (re-engagement)', () => {
             lastInboundAt: new Date().toISOString(),
             expiresAt: new Date(Date.now() + 5 * 60 * 60 * 1000).toISOString(),
             remainingMs: 5 * 60 * 60 * 1000,
+          }}
+        />
+      </QueryClientProvider>,
+    )
+    expect(screen.queryByRole('button', { name: /enviar plantilla/i })).toBeNull()
+  })
+
+  it('leads.attend SIN whatsapp_templates.send → no aparece la barra de plantilla aunque la ventana esté cerrada', () => {
+    setUser(['leads.attend'])
+    const qc = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    })
+    render(
+      <QueryClientProvider client={qc}>
+        <MessageComposer
+          conversationId="c1"
+          leadId="l1"
+          messagingWindow={{
+            status: 'closed',
+            lastInboundAt: new Date(Date.now() - 30 * 60 * 60 * 1000).toISOString(),
+            expiresAt: new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString(),
+            remainingMs: 0,
           }}
         />
       </QueryClientProvider>,
