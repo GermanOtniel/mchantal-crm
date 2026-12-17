@@ -7,7 +7,7 @@ import {
   type MessagesCache,
 } from '@/lib/whatsapp/messageCache'
 
-export function useSendMediaMessage(conversationId: string | undefined) {
+export function useSendMediaMessage(conversationId: string | undefined, leadId?: string) {
   const queryClient = useQueryClient()
 
   return useMutation({
@@ -56,6 +56,13 @@ export function useSendMediaMessage(conversationId: string | undefined) {
       await queryClient.invalidateQueries({
         queryKey: ['whatsapp', 'messages', conversationId],
       })
+      // Enviar archivo también limpia needsReply en el API: refrescar listados,
+      // contador del bell y el lead atendido (badge del encabezado).
+      void queryClient.invalidateQueries({ queryKey: ['leads'] })
+      void queryClient.invalidateQueries({ queryKey: ['unread-count'] })
+      if (leadId) {
+        void queryClient.invalidateQueries({ queryKey: ['lead', leadId] })
+      }
     },
     onError: (_error, _payload, context) => {
       if (!conversationId || !context?.previousMessages) return

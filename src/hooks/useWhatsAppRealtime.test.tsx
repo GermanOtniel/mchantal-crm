@@ -124,3 +124,62 @@ describe('useWhatsAppRealtime (global, sin conversationId)', () => {
     ).toBe(true)
   })
 })
+
+describe('useWhatsAppRealtime — lead del evento', () => {
+  let qc: QueryClient
+
+  function HookHost() {
+    useWhatsAppRealtime()
+    return null
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    mockedFetch.mockImplementation(() => Promise.resolve())
+    useAuthStore.setState({
+      token: 'tok',
+      user: {
+        id: 'u1',
+        email: 'a@b.c',
+        firstName: 'A',
+        middleName: null,
+        lastName: 'B',
+        secondLastName: null,
+        fullName: 'A B',
+        roles: [{ id: 'r1', name: 'Super', slug: 'super-admin' }],
+        permissions: ['leads.attend'],
+      },
+    })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.clearAllMocks()
+    useAuthStore.setState({ token: null, user: null })
+  })
+
+  it('invalida el lead que trae el payload del evento (sin depender del lead abierto)', async () => {
+    const invalidateSpy = vi.spyOn(qc, 'invalidateQueries')
+
+    render(
+      <QueryClientProvider client={qc}>
+        <HookHost />
+      </QueryClientProvider>,
+    )
+
+    const opts = captureSSEOptions()
+    await act(async () => {
+      await opts.onmessage?.({
+        event: 'conversation.updated',
+        data: conversationPayload({ leadId: 'lead-9', needsReply: false, lastMessageDirection: 'outbound' }),
+      })
+    })
+
+    expect(
+      invalidateSpy.mock.calls.some(
+        (c) => c[0]?.queryKey?.[0] === 'lead' && c[0]?.queryKey?.[1] === 'lead-9',
+      ),
+    ).toBe(true)
+  })
+})

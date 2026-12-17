@@ -111,3 +111,51 @@ describe('useSendMessage', () => {
     })
   })
 })
+describe('useSendMessage — invalidación del aviso «requiere respuesta»', () => {
+  function SenderWithLead({ conversationId, leadId }: { conversationId: string; leadId?: string }) {
+    const mutation = useSendMessage(conversationId, leadId)
+    return (
+      <button type="button" onClick={() => mutation.mutate('hola')} data-testid="send">
+        send
+      </button>
+    )
+  }
+
+  function renderSender(leadId?: string) {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const invalidateSpy = vi.spyOn(qc, 'invalidateQueries')
+    const utils = render(
+      <QueryClientProvider client={qc}>
+        <SenderWithLead conversationId="c1" leadId={leadId} />
+      </QueryClientProvider>,
+    )
+    return { ...utils, invalidateSpy }
+  }
+
+  it('invalida el lead atendido y el contador de la campana al responder', async () => {
+    sendMessage.mockResolvedValue({ providerMessageId: 'p', conversationId: 'c1' })
+    const { getByTestId, invalidateSpy } = renderSender('lead-1')
+
+    getByTestId('send').click()
+
+    await waitFor(() => {
+      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['lead', 'lead-1'] })
+    })
+    await waitFor(() => {
+      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['unread-count'] })
+    })
+  })
+
+  it('no invalida un lead concreto cuando no se recibe leadId', async () => {
+    sendMessage.mockResolvedValue({ providerMessageId: 'p', conversationId: 'c1' })
+    const { getByTestId, invalidateSpy } = renderSender()
+
+    getByTestId('send').click()
+
+    await waitFor(() => {
+      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['leads'] })
+    })
+    const keys = invalidateSpy.mock.calls.map((c) => (c[0] as { queryKey?: unknown[] })?.queryKey?.[0])
+    expect(keys).not.toContain('lead')
+  })
+})
