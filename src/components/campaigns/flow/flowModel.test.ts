@@ -3,6 +3,8 @@ import {
   MAX_BUTTONS,
   MAX_LIST_ROWS,
   generateId,
+  storeAsFromBody,
+  uniqueStoreAs,
   newInteractiveNode,
   newTextNode,
   newFreeTextNode,
@@ -426,5 +428,91 @@ describe('flowModel — removeNode con list_message', () => {
     expect(next.nodes.target).toBeUndefined()
     const list = next.nodes.list as { transitions: Record<string, string> }
     expect(list.transitions.r1).toBe('')
+  })
+})
+
+describe('flowModel — storeAsFromBody (nombre semántico)', () => {
+  it('toma las primeras dos palabras significativas, sin acentos ni signos', () => {
+    expect(storeAsFromBody('Por favor escribe de que estado de la república nos contactas:')).toBe('estado_republica')
+  })
+
+  it('usa la única palabra significativa cuando solo hay una', () => {
+    expect(storeAsFromBody('¿Qué necesitas?')).toBe('necesitas')
+  })
+
+  it('cae a "respuesta" cuando no queda ninguna palabra válida', () => {
+    expect(storeAsFromBody('')).toBe('respuesta')
+    expect(storeAsFromBody('¿?')).toBe('respuesta')
+    expect(storeAsFromBody('123 456')).toBe('respuesta')
+  })
+
+  it('recorta a 20 caracteres sin dejar guion bajo colgando ni empezar con dígito', () => {
+    const value = storeAsFromBody('experiencia laboral en ventas de productos de belleza')
+    expect(value.length).toBeLessThanOrEqual(20)
+    expect(value.endsWith('_')).toBe(false)
+    expect(/^[a-z_]/.test(value)).toBe(true)
+  })
+
+  it('descarta palabras que empiezan con dígito (una clave no puede empezar con número)', () => {
+    expect(storeAsFromBody('3d impresión de piezas')).toBe('impresion_piezas')
+    expect(storeAsFromBody('2x1 promoción')).toBe('promocion')
+    expect(storeAsFromBody('4k')).toBe('respuesta')
+  })
+
+  it('toda clave generada cumple el formato que exige el validador', () => {
+    const bodies = [
+      '3d impresión de piezas', '4k video', '2026 presupuesto', '¿3 meses de experiencia?',
+      'estado de la república', '¿?', '123', 'por favor escribe tu nombre completo aquí',
+    ]
+    for (const body of bodies) {
+      expect(storeAsFromBody(body)).toMatch(/^[A-Za-z_][A-Za-z0-9_]*$/)
+    }
+  })
+})
+
+describe('flowModel — uniqueStoreAs', () => {
+  it('devuelve el nombre base cuando está libre', () => {
+    expect(uniqueStoreAs({}, '¿De qué estado nos contactas?')).toBe('estado_contactas')
+  })
+
+  it('sufija _2 y _3 cuando el nombre base ya lo usa otro nodo de texto', () => {
+    const nodes = {
+      ask: newTextInputNode('ask', '¿De qué estado nos contactas?'),
+      ask1: newTextInputNode('ask1', '¿De qué estado nos contactas?', {
+        ask: newTextInputNode('ask', '¿De qué estado nos contactas?'),
+      }),
+    } as unknown as Record<string, never>
+    expect(uniqueStoreAs(nodes, '¿De qué estado nos contactas?')).toBe('estado_contactas_3')
+  })
+
+  it('evita chocar con ids de nodo (botones y listas guardan answers[<id de nodo>])', () => {
+    const nodes = { list: newListMessageNode('list', '¿?') } as unknown as Record<string, never>
+    expect(uniqueStoreAs(nodes, 'list')).toBe('list_2')
+  })
+})
+
+describe('flowModel — factories generan storeAs único', () => {
+  it('newTextInputNode deriva el storeAs del texto de la pregunta', () => {
+    const node = newTextInputNode('ask', '¿De qué estado nos contactas?')
+    expect(node.storeAs).toBe('estado_contactas')
+  })
+
+  it('dos preguntas idénticas en el mismo flujo no comparten storeAs', () => {
+    const first = newTextInputNode('ask', '¿De qué estado nos contactas?')
+    const second = newTextInputNode('ask1', '¿De qué estado nos contactas?', { ask: first } as never)
+    expect(first.storeAs).toBe('estado_contactas')
+    expect(second.storeAs).toBe('estado_contactas_2')
+  })
+
+  it('newFreeTextNode también lo deriva y evita colisión con un text_input', () => {
+    const first = newTextInputNode('ask', '¿Cuál es tu experiencia?')
+    const free = newFreeTextNode('c1', '¿Cuál es tu experiencia?', { ask: first } as never)
+    expect(first.storeAs).toBe('experiencia')
+    expect(free.storeAs).toBe('experiencia_2')
+  })
+
+  it('mantiene "respuesta" como último recurso cuando el texto no aporta palabras', () => {
+    expect(newTextInputNode('ask', '¿?').storeAs).toBe('respuesta')
+    expect(newFreeTextNode('c1', '').storeAs).toBe('respuesta')
   })
 })
