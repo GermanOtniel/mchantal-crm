@@ -107,6 +107,7 @@ export function TemplateEditorDialog({ open, onClose, template }: TemplateEditor
   function buildPayload() {
     const orderedExamples = placeholders.map((p) => examples[p] ?? '')
     return {
+      category,
       body,
       examples: orderedExamples,
       headerText: headerText.trim() || null,
