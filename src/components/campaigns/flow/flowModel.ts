@@ -74,6 +74,52 @@ export function generateId(existing: Record<string, unknown>, base: string): str
   return candidate
 }
 
+/** Palabras de relleno que no aportan al nombre de la respuesta guardada. */
+const STOREAS_STOPWORDS = new Set([
+  'por', 'favor', 'escribe', 'escribenos', 'escribeme', 'indica', 'indicanos', 'dime', 'dinos',
+  'senala', 'selecciona', 'elige', 'ahora', 'en', 'el', 'la', 'los', 'las', 'lo', 'un', 'una',
+  'unos', 'unas', 'de', 'del', 'al', 'a', 'y', 'o', 'que', 'cual', 'como', 'nos', 'te', 'tu',
+  'tus', 'su', 'sus', 'me', 'mi', 'mis', 'se', 'es', 'eres', 'mas', 'mucho', 'poco', 'mismo',
+  'misma', 'mensaje', 'puedes', 'podrias', 'favor',
+])
+
+/** Longitud máxima del nombre derivado; el límite real no existe, pero mantiene `{{answers.x}}` legible. */
+const STOREAS_MAX_LEN = 20
+
+function stripAccents(value: string): string {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+}
+
+/**
+ * Deriva el nombre con el que se guarda la respuesta en `answers[...]` a partir del texto
+ * de la pregunta: primeras dos palabras significativas, sin acentos ni signos.
+ * Fallback: `respuesta`. Debe cumplir /^[a-z_][a-z0-9_]*$/ para que `{{answers.x}}` interpole.
+ */
+export function storeAsFromBody(body: string): string {
+  const words = stripAccents(String(body ?? '').toLowerCase())
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w !== '' && /[a-z]/.test(w) && !/^[0-9]/.test(w) && !STOREAS_STOPWORDS.has(w))
+  const base = words.slice(0, 2).join('_').slice(0, STOREAS_MAX_LEN).replace(/_+$/, '')
+  return base || 'respuesta'
+}
+
+/**
+ * Devuelve un `storeAs` único para el flujo. Considera también los **ids de nodo**, porque
+ * los interactive_buttons y list_message guardan su elección en `answers[<id de nodo>]`.
+ */
+export function uniqueStoreAs(nodes: Record<string, unknown>, body: string): string {
+  const taken = new Set<string>(Object.keys(nodes ?? {}))
+  for (const node of Object.values(nodes ?? {}) as { storeAs?: unknown }[]) {
+    if (node && typeof node.storeAs === 'string' && node.storeAs !== '') taken.add(node.storeAs)
+  }
+  const base = storeAsFromBody(body)
+  let candidate = base
+  let i = 2
+  while (taken.has(candidate)) candidate = `${base}_${i++}`
+  return candidate
+}
+
 export function newInteractiveNode(id: string, body = ''): InteractiveButtonsNode {
   return {
     id,
@@ -89,20 +135,20 @@ export function newTextNode(id: string, body = ''): TextMessageNode {
   return { id, type: 'text_message', body }
 }
 
-export function newTextInputNode(id: string, body = ''): TextInputNode {
+export function newTextInputNode(id: string, body = '', nodes: Record<string, FlowNode> = {}): TextInputNode {
   return {
     id,
     type: 'text_input',
     body,
-    storeAs: 'respuesta',
+    storeAs: uniqueStoreAs(nodes, body),
     matcher: { dictionaryId: '' },
     transitions: {},
     fallback: 'reprompt',
   }
 }
 
-export function newFreeTextNode(id: string, body = ''): FreeTextNode {
-  return { id, type: 'free_text', body, storeAs: 'respuesta' }
+export function newFreeTextNode(id: string, body = '', nodes: Record<string, FlowNode> = {}): FreeTextNode {
+  return { id, type: 'free_text', body, storeAs: uniqueStoreAs(nodes, body) }
 }
 
 export function newListMessageNode(id: string, body = ''): ListMessageNode {
@@ -416,7 +462,7 @@ export function addTextInputOpenForCategory(
 ): FlowDefinition {
   const nodes = def.nodes
   const id = generateId(nodes, 'ask')
-  const child = newTextInputNode(id, '¿Qué más necesitas?')
+  const child = newTextInputNode(id, '¿Qué más necesitas?', nodes)
   const parent = nodes[parentId]
   const next: Record<string, FlowNode> = { ...nodes, [id]: child }
   if (parent && parent.type === 'text_input') {
@@ -455,7 +501,7 @@ export function addTextInputDefaultSubQuestion(def: FlowDefinition, parentId: st
 export function addTextInputDefaultOpen(def: FlowDefinition, parentId: string): FlowDefinition {
   const nodes = def.nodes
   const id = generateId(nodes, 'ask')
-  const child = newTextInputNode(id, '¿Qué más necesitas?')
+  const child = newTextInputNode(id, '¿Qué más necesitas?', nodes)
   const parent = nodes[parentId]
   const next: Record<string, FlowNode> = { ...nodes, [id]: child }
   if (parent && parent.type === 'text_input') {
@@ -472,7 +518,7 @@ export function addTextInputChild(
 ): FlowDefinition {
   const nodes = def.nodes
   const id = generateId(nodes, 'ask')
-  const child = newTextInputNode(id, '¿Qué necesitas?')
+  const child = newTextInputNode(id, '¿Qué necesitas?', nodes)
   const parent = nodes[parentId]
   const next: Record<string, FlowNode> = { ...nodes, [id]: child }
   if (parent && parent.type === 'interactive_buttons') {
@@ -489,7 +535,7 @@ export function addFreeTextChild(
 ): FlowDefinition {
   const nodes = def.nodes
   const id = generateId(nodes, 'capture')
-  const child = newFreeTextNode(id, '¿Qué más quieres contarnos?')
+  const child = newFreeTextNode(id, '¿Qué más quieres contarnos?', nodes)
   const parent = nodes[parentId]
   const next: Record<string, FlowNode> = { ...nodes, [id]: child }
   if (parent && parent.type === 'interactive_buttons') {
@@ -502,7 +548,7 @@ export function addFreeTextChild(
 export function addTextInputDefaultFreeText(def: FlowDefinition, parentId: string): FlowDefinition {
   const nodes = def.nodes
   const id = generateId(nodes, 'capture')
-  const child = newFreeTextNode(id, '¿Qué más quieres contarnos?')
+  const child = newFreeTextNode(id, '¿Qué más quieres contarnos?', nodes)
   const parent = nodes[parentId]
   const next: Record<string, FlowNode> = { ...nodes, [id]: child }
   if (parent && parent.type === 'text_input') {
@@ -515,7 +561,7 @@ export function addTextInputDefaultFreeText(def: FlowDefinition, parentId: strin
 export function addTextInputFreeTextForCategory(def: FlowDefinition, parentId: string, catId: string): FlowDefinition {
   const nodes = def.nodes
   const id = generateId(nodes, 'capture')
-  const child = newFreeTextNode(id, '¿Qué más quieres contarnos?')
+  const child = newFreeTextNode(id, '¿Qué más quieres contarnos?', nodes)
   const parent = nodes[parentId]
   const next: Record<string, FlowNode> = { ...nodes, [id]: child }
   if (parent && parent.type === 'text_input') {
@@ -548,12 +594,12 @@ export function addFreeTextNextSubQuestion(def: FlowDefinition, parentId: string
 
 export function addFreeTextNextOpen(def: FlowDefinition, parentId: string): FlowDefinition {
   const id = generateId(def.nodes, 'ask')
-  return linkFreeTextNext(def, parentId, newTextInputNode(id, '¿Qué necesitas?'))
+  return linkFreeTextNext(def, parentId, newTextInputNode(id, '¿Qué necesitas?', def.nodes))
 }
 
 export function addFreeTextNextFreeText(def: FlowDefinition, parentId: string): FlowDefinition {
   const id = generateId(def.nodes, 'capture')
-  return linkFreeTextNext(def, parentId, newFreeTextNode(id, '¿Qué más quieres contarnos?'))
+  return linkFreeTextNext(def, parentId, newFreeTextNode(id, '¿Qué más quieres contarnos?', def.nodes))
 }
 
 // ── Hijos de un list_message (vía row transition) ──
@@ -583,13 +629,13 @@ export function addListMessageClosingMessage(def: FlowDefinition, parentId: stri
 /** Crea una pregunta abierta (text_input) y la vincula a la row del list_message. */
 export function addListMessageTextInputChild(def: FlowDefinition, parentId: string, rowId: string): FlowDefinition {
   const id = generateId(def.nodes, 'ask')
-  return linkListRow(def, parentId, rowId, newTextInputNode(id, '¿Qué necesitas?'))
+  return linkListRow(def, parentId, rowId, newTextInputNode(id, '¿Qué necesitas?', def.nodes))
 }
 
 /** Crea una captura libre (free_text) y la vincula a la row del list_message. */
 export function addListMessageFreeTextChild(def: FlowDefinition, parentId: string, rowId: string): FlowDefinition {
   const id = generateId(def.nodes, 'capture')
-  return linkListRow(def, parentId, rowId, newFreeTextNode(id, '¿Qué más quieres contarnos?'))
+  return linkListRow(def, parentId, rowId, newFreeTextNode(id, '¿Qué más quieres contarnos?', def.nodes))
 }
 
 /** Crea una lista (list_message) y la vincula a la row de otro list_message. */

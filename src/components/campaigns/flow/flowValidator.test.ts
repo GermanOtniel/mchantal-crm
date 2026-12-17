@@ -384,3 +384,60 @@ describe('validateFlowDefinition — list_message', () => {
     expect(r).toBeDefined(); expect(r!.severity).toBe('warning')
   })
 })
+
+describe('validateFlowDefinition — claves storeAs', () => {
+  function flowWithStoreAs(storeAsByNode: Record<string, string>): FlowDefinition {
+    const flow = validFlow()
+    flow.nodes.ask = {
+      id: 'ask',
+      type: 'text_input',
+      body: '¿De qué estado nos contactas?',
+      storeAs: storeAsByNode.ask ?? 'estado',
+      matcher: { dictionaryId: 'dict-1' },
+      transitions: {},
+      fallback: 'reprompt',
+    }
+    ;(flow.nodes.welcome as { transitions: Record<string, string> }).transitions = { comprar: 'ask' }
+    ;(flow.nodes.ask as { defaultTransition?: string }).defaultTransition = 'closing'
+    if (storeAsByNode.capture !== undefined) {
+      flow.nodes.capture = {
+        id: 'capture',
+        type: 'free_text',
+        body: 'Cuéntanos más',
+        storeAs: storeAsByNode.capture,
+        nextNodeId: 'closing',
+      }
+      ;(flow.nodes.ask as { defaultTransition?: string }).defaultTransition = 'capture'
+    }
+    return flow
+  }
+
+  it('claves distintas y válidas no generan issues de storeAs', () => {
+    const storeAsCodes = validateFlowDefinition(flowWithStoreAs({ ask: 'estado', capture: 'experiencia' }))
+      .filter((i) => i.code.startsWith('STOREAS_'))
+    expect(storeAsCodes).toEqual([])
+  })
+
+  it('clave repetida entre dos nodos → STOREAS_DUPLICATE (warning)', () => {
+    const issues = validateFlowDefinition(flowWithStoreAs({ ask: 'respuesta', capture: 'respuesta' }))
+    const dup = issues.find((i) => i.code === 'STOREAS_DUPLICATE')
+    expect(dup).toBeDefined()
+    expect(dup!.severity).toBe('warning')
+    expect(dup!.message).toContain('respuesta')
+  })
+
+  it('clave con acento o guion → STOREAS_INVALID_FORMAT (error)', () => {
+    for (const bad of ['estadó', 'de-que-estado', 'de que estado']) {
+      const issues = validateFlowDefinition(flowWithStoreAs({ ask: bad }))
+      expect(codes(issues)).toContain('STOREAS_INVALID_FORMAT')
+      expect(errors(issues).map((i) => i.code)).toContain('STOREAS_INVALID_FORMAT')
+    }
+  })
+
+  it('clave igual a un id de nodo → STOREAS_NODE_ID_COLLISION (warning)', () => {
+    const issues = validateFlowDefinition(flowWithStoreAs({ ask: 'closing' }))
+    const collision = issues.find((i) => i.code === 'STOREAS_NODE_ID_COLLISION')
+    expect(collision).toBeDefined()
+    expect(collision!.severity).toBe('warning')
+  })
+})
