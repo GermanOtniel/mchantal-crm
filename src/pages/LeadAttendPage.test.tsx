@@ -119,6 +119,22 @@ describe('LeadAttendPage', () => {
     expect(await screen.findAllByRole('button', { name: /reanudar flujo/i }).then(els => els[0])).toBeInTheDocument()
   })
 
+  it('con sólo leads.view (visor) → muestra historial y "Solo lectura", sin botón de enviar', async () => {
+    setUser(['leads.read', 'leads.read.all', 'leads.view'])
+    renderPage()
+    await waitFor(() => expect(screen.getAllByText('MC-ABC').at(0)).toBeInTheDocument())
+    expect(screen.getAllByText(/solo lectura: no tienes permiso para responder/i).length).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: /enviar mensaje/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /enviar plantilla/i })).not.toBeInTheDocument()
+  })
+
+  it('el visor tampoco puede reanudar el flujo (acción de atención)', async () => {
+    setUser(['leads.read', 'leads.read.all', 'leads.view'])
+    renderPage()
+    await waitFor(() => expect(screen.getAllByText('MC-ABC').at(0)).toBeInTheDocument())
+    expect(screen.queryByRole('button', { name: /reanudar flujo/i })).not.toBeInTheDocument()
+  })
+
   it('error → muestra mensaje de error', async () => {
     setUser(['leads.attend'])
     vi.mocked(leadsApi.fetchLead).mockRejectedValue(new Error('boom'))

@@ -11,7 +11,7 @@ import { relativeTime } from '@/lib/utils/relativeTime'
 
 export function NotificationBell({ variant = 'dark' }: { variant?: 'dark' | 'light' }) {
   const navigate = useNavigate()
-  const canAttendLeads = usePermission(PERMISSIONS.LEADS_ATTEND)
+  const canViewLeads = usePermission([PERMISSIONS.LEADS_VIEW, PERMISSIONS.LEADS_ATTEND])
   const { data: unreadCount } = useUnreadCount()
   const [open, setOpen] = useState(false)
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null)
@@ -26,7 +26,7 @@ export function NotificationBell({ variant = 'dark' }: { variant?: 'dark' | 'lig
         sortOrder: 'desc',
         pageSize: 20,
       }),
-    enabled: open && canAttendLeads,
+    enabled: open && canViewLeads,
   })
 
   useEffect(() => {
@@ -50,7 +50,7 @@ export function NotificationBell({ variant = 'dark' }: { variant?: 'dark' | 'lig
     }
   }, [open])
 
-  if (!canAttendLeads) return null
+  if (!canViewLeads) return null
 
   const count = unreadCount ?? 0
   const items = data?.items ?? []
