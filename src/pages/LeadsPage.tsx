@@ -35,7 +35,8 @@ function RowActions({ leadId }: { leadId: string }) {
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null)
   const btnRef = useRef<HTMLButtonElement>(null)
   const canAttend = usePermission(PERMISSIONS.LEADS_ATTEND)
-  if (!canAttend) return null
+  const canView = usePermission([PERMISSIONS.LEADS_VIEW, PERMISSIONS.LEADS_ATTEND])
+  if (!canView) return null
 
   function toggle() {
     if (open) {
@@ -93,7 +94,7 @@ function RowActions({ leadId }: { leadId: string }) {
               className="block px-3 py-2 text-sm text-text-base hover:bg-surface-card"
               onClick={() => setOpen(false)}
             >
-              Atender
+              {canAttend ? 'Atender' : 'Ver'}
             </Link>
           </div>
         </>
