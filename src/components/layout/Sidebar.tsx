@@ -32,7 +32,7 @@ export function Sidebar() {
   const canRoles = usePermission(PERMISSIONS.ROLES_MANAGE)
   const canUsers = usePermission(PERMISSIONS.USERS_MANAGE)
   const canTemplates = usePermission(PERMISSIONS.WHATSAPP_TEMPLATES_MANAGE)
-  const canAttendLeads = usePermission(PERMISSIONS.LEADS_ATTEND)
+  const canViewLeads = usePermission([PERMISSIONS.LEADS_VIEW, PERMISSIONS.LEADS_ATTEND])
   const showSettings = canRoles || canUsers
   const { data: unreadCount } = useUnreadCount()
 
@@ -83,7 +83,7 @@ export function Sidebar() {
             {!sidebarCollapsed && (
               <span className="flex items-center gap-2">
                 Leads
-                {canAttendLeads && unreadCount != null && unreadCount > 0 && (
+                {canViewLeads && unreadCount != null && unreadCount > 0 && (
                   <span className="bg-[#f93d85] text-white text-[10px] font-medium rounded-full px-1.5 leading-4">
                     {unreadCount > 99 ? '99+' : unreadCount}
                   </span>
@@ -186,7 +186,7 @@ export function Sidebar() {
           <Menu size={20} />
         </button>
         <p className="text-sm font-medium text-text-base">Madame Chantal</p>
-        {canAttendLeads && (
+        {canViewLeads && (
           <div className="ml-auto">
             <NotificationBell variant="light" />
           </div>
@@ -237,7 +237,7 @@ export function Sidebar() {
               <p className="text-sm font-medium text-white truncate">Madame Chantal</p>
             </div>
           )}
-          {canAttendLeads && <NotificationBell />}
+          {canViewLeads && <NotificationBell />}
           <button
             onClick={toggleSidebar}
             className="ml-auto p-1.5 rounded-md hover:bg-white/10 transition-colors text-white/60 hover:text-white"

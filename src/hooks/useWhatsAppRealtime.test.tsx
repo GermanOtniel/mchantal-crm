@@ -125,6 +125,69 @@ describe('useWhatsAppRealtime (global, sin conversationId)', () => {
   })
 })
 
+describe('useWhatsAppRealtime — gate de lectura (leads.view)', () => {
+  let qc: QueryClient
+
+  function HookHost() {
+    useWhatsAppRealtime()
+    return null
+  }
+
+  function setPermissions(permissions: string[]) {
+    useAuthStore.setState({
+      token: 'tok',
+      user: {
+        id: 'u1',
+        email: 'a@b.c',
+        firstName: 'A',
+        middleName: null,
+        lastName: 'B',
+        secondLastName: null,
+        fullName: 'A B',
+        roles: [],
+        permissions,
+      },
+    })
+  }
+
+  beforeEach(() => {
+    qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    mockedFetch.mockReset()
+    mockedFetch.mockImplementation(() => Promise.resolve())
+  })
+
+  afterEach(() => {
+    vi.clearAllMocks()
+    useAuthStore.setState({ token: null, user: null })
+  })
+
+  it('con sólo leads.view abre el stream (el visor ve el chat en vivo)', async () => {
+    setPermissions(['leads.read', 'leads.read.all', 'leads.view'])
+    render(
+      <QueryClientProvider client={qc}>
+        <HookHost />
+      </QueryClientProvider>,
+    )
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(mockedFetch).toHaveBeenCalled()
+  })
+
+  it('sin leads.view ni leads.attend no abre el stream', async () => {
+    setPermissions(['leads.read'])
+    render(
+      <QueryClientProvider client={qc}>
+        <HookHost />
+      </QueryClientProvider>,
+    )
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(mockedFetch).not.toHaveBeenCalled()
+  })
+})
+
 describe('useWhatsAppRealtime — lead del evento', () => {
   let qc: QueryClient
 
