@@ -102,10 +102,11 @@ export default function App() {
             </RequirePermission>
           }
         />
+        {/* Ver un lead: `leads.view` (solo lectura) o `leads.attend` (operador). */}
         <Route
           path="leads/:id/attend"
           element={
-            <RequirePermission permission={PERMISSIONS.LEADS_ATTEND}>
+            <RequirePermission permission={[PERMISSIONS.LEADS_VIEW, PERMISSIONS.LEADS_ATTEND]}>
               <LeadAttendPage />
             </RequirePermission>
           }

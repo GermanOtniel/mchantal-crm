@@ -30,7 +30,8 @@ export function useWhatsAppRealtime({
 }: UseWhatsAppRealtimeOptions = {}) {
   const queryClient = useQueryClient()
   const token = useAuthStore((s) => s.token)
-  const canAttendLeads = usePermission(PERMISSIONS.LEADS_ATTEND)
+  // Lectura: el visor (`leads.view`) también recibe el stream en vivo.
+  const canViewLeads = usePermission([PERMISSIONS.LEADS_VIEW, PERMISSIONS.LEADS_ATTEND])
   const retryDelayRef = useRef(INITIAL_RETRY_MS)
   const hadConnectedRef = useRef(false)
   const conversationIdRef = useRef(conversationId)
@@ -42,7 +43,7 @@ export function useWhatsAppRealtime({
   leadIdRef.current = leadId
 
   useEffect(() => {
-    if (!enabled || !canAttendLeads || !token) return
+    if (!enabled || !canViewLeads || !token) return
 
     const abortController = new AbortController()
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null
@@ -232,5 +233,5 @@ export function useWhatsAppRealtime({
       }
       abortController.abort()
     }
-  }, [enabled, canAttendLeads, token, queryClient])
+  }, [enabled, canViewLeads, token, queryClient])
 }

@@ -146,6 +146,16 @@ describe('LeadsPage — menú Acciones (tres puntitos)', () => {
     expect(link).toHaveAttribute('href', '/leads/l1/attend')
   })
 
+  it('con sólo leads.view el menú ofrece "Ver" enlazando a /leads/:id/attend', async () => {
+    setUser(['leads.read', 'leads.view'])
+    renderPage()
+    await waitFor(() => expect(screen.getAllByText('MC-ABC').at(0)).toBeInTheDocument())
+    await userEvent.click(screen.getByRole('button', { name: /acciones/i }))
+    const link = await screen.findByRole('link', { name: /^ver$/i })
+    expect(link).toHaveAttribute('href', '/leads/l1/attend')
+    expect(screen.queryByRole('link', { name: /atender/i })).not.toBeInTheDocument()
+  })
+
   it('sin leads.attend no muestra el botón Acciones ni el link Atender', async () => {
     setUser(['leads.read'])
     renderPage()
