@@ -49,4 +49,22 @@ describe('MessageBubble', () => {
     render(<MessageBubble message={inbound()} />)
     expect(screen.queryByLabelText(/enviado|entregado|leído|pendiente|fallido/i)).not.toBeInTheDocument()
   })
+
+  it('audio entrante: muestra que el lead envió un audio, no el literal [audio]', () => {
+    render(<MessageBubble message={inbound({ type: 'audio', bodyText: null })} />)
+    expect(screen.getByText('Audio')).toBeInTheDocument()
+    expect(screen.queryByText('[audio]')).not.toBeInTheDocument()
+  })
+
+  it('video entrante: muestra que el lead envió un video', () => {
+    render(<MessageBubble message={inbound({ type: 'video', bodyText: null })} />)
+    expect(screen.getByText('Video')).toBeInTheDocument()
+    expect(screen.queryByText('[video]')).not.toBeInTheDocument()
+  })
+
+  it('respuesta rápida de plantilla: muestra el label como texto del lead con chip propio', () => {
+    render(<MessageBubble message={inbound({ type: 'button', bodyText: 'Quiero información' })} />)
+    expect(screen.getByText('Quiero información')).toBeInTheDocument()
+    expect(screen.getByText('Respuesta rápida')).toBeInTheDocument()
+  })
 })

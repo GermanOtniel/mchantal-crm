@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { FileText, Download, Loader2, X } from 'lucide-react'
+import { FileText, Download, Loader2, X, AudioLines, Video } from 'lucide-react'
 import type { Message } from '@/lib/api/whatsapp'
 import { formatMessageTime } from '@/lib/formatRelativeTime'
 import { cn } from '@/lib/utils'
@@ -21,6 +21,13 @@ export function MessageBubble({ message }: MessageBubbleProps) {
 
   const hasImage = message.mediaType === 'image' && message.mediaUrl
   const hasDocument = message.mediaType === 'document' && message.mediaUrl
+  // Audio/video: no se descargan (ahorro de espacio en Cloudinary free) —
+  // solo se anuncia qué mandó el lead para que el operador lo sepa.
+  const unsupportedMedia =
+    message.type === 'audio' ? { label: 'Audio', Icon: AudioLines }
+      : message.type === 'video' ? { label: 'Video', Icon: Video }
+        : null
+  const isQuickReply = message.type === 'button'
   const isPending = message.status === 'pending'
   const [lightboxOpen, setLightboxOpen] = useState(false)
 
@@ -125,11 +132,28 @@ export function MessageBubble({ message }: MessageBubbleProps) {
                 <FileText className="size-4 shrink-0" />
                 <span>{message.mediaFileName ?? `[${message.mediaType}]`}</span>
               </p>
+            ) : unsupportedMedia ? (
+              <p className="flex items-center gap-1.5 whitespace-pre-wrap break-words opacity-80">
+                <unsupportedMedia.Icon className="size-4 shrink-0" aria-hidden="true" />
+                <span>{unsupportedMedia.label}</span>
+              </p>
             ) : (
               <>
                 {message.type === 'template' && (
                   <p className="mb-0.5 inline-flex items-center gap-1 rounded-full border border-white/20 px-1.5 py-0.5 text-[10px] leading-none text-white/80">
                     Plantilla
+                  </p>
+                )}
+                {isQuickReply && (
+                  <p
+                    className={cn(
+                      'mb-0.5 inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] leading-none',
+                      isOutbound
+                        ? 'border-white/20 text-white/80'
+                        : 'border-surface-border bg-surface-hover text-text-muted',
+                    )}
+                  >
+                    Respuesta rápida
                   </p>
                 )}
                 <p className="whitespace-pre-wrap break-words">{text}</p>
